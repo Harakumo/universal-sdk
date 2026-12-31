@@ -241,7 +241,7 @@ def install(project_dir, store, linker, jobs, python, home=None):
     remove_path(venv)
     # A venv is just a folder with a link to the interpreter, a pyvenv.cfg file and
     # an empty site-packages. We skip installing pip into it: we don't need it.
-    subprocess.run([python, "-m", "venv", "--without-pip", venv], check=True)
+    subprocess.run([python, "-I", "-m", "venv", "--without-pip", venv], check=True)
     venv_python = os.path.join(venv, "bin", "python")
     info = interpreter_info(venv_python)
     rank = tags.ranking(info)

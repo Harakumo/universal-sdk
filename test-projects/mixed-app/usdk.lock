@@ -1,6 +1,6 @@
 # usdk.lock: written by `usdk lock`. Commit it; don't edit it by hand.
 version = 1
-generated_by = "usdk 0.2.0"
+generated_by = "usdk 0.2.2"
 
 [js]
 folder = "web"
@@ -477,9 +477,9 @@ cpu = ["x64"]
 [[js.package]]
 path = "node_modules/@isaacs/nonrecursive-glob-match"
 name = "@isaacs/nonrecursive-glob-match"
-version = "1.1.0"
-url = "https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz"
-integrity = "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="
+version = "1.1.15"
+url = "https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.15.tgz"
+integrity = "sha512-k5L4bTNYePBv0vodIwXOLYyhJRHKI+V0imNgqVNZSAPf7m7Lsrt+4LwmiPAUAkFeNl/d5/V9c59S/IPSreedNg=="
 
 [[js.package]]
 path = "node_modules/@jridgewell/gen-mapping"
@@ -901,16 +901,16 @@ integrity = "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr
 [[js.package]]
 path = "node_modules/@typescript-eslint/typescript-estree/node_modules/brace-expansion"
 name = "brace-expansion"
-version = "5.1.0"
-url = "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.0.tgz"
-integrity = "sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg=="
+version = "5.1.6"
+url = "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.6.tgz"
+integrity = "sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw=="
 
 [[js.package]]
 path = "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch"
 name = "minimatch"
-version = "11.0.9"
-url = "https://registry.npmjs.org/minimatch/-/minimatch-11.0.9.tgz"
-integrity = "sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q=="
+version = "11.0.31"
+url = "https://registry.npmjs.org/minimatch/-/minimatch-11.0.31.tgz"
+integrity = "sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA=="
 
 [[js.package]]
 path = "node_modules/@typescript-eslint/typescript-estree/node_modules/semver"
@@ -1377,9 +1377,9 @@ integrity = "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61
 [[js.package]]
 path = "node_modules/cross-spawn"
 name = "cross-spawn"
-version = "7.0.6"
-url = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz"
-integrity = "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="
+version = "7.1.2"
+url = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz"
+integrity = "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="
 
 [[js.package]]
 path = "node_modules/csstype"
@@ -2217,9 +2217,9 @@ integrity = "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcx
 [[js.package]]
 path = "node_modules/js-yaml"
 name = "js-yaml"
-version = "4.3.2"
-url = "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz"
-integrity = "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="
+version = "4.3.3"
+url = "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.3.tgz"
+integrity = "sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ=="
 
 [[js.package]]
 path = "node_modules/jsesc"

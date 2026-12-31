@@ -26,12 +26,12 @@ downloads straight from npm and PyPI, and produces a normal `node_modules` and a
 | Command | What it does | Phase | Built |
 |---|---|---|---|
 | `usdk install` | Install everything the lock pins, JS and Python, from the store (`usdk.lock` first, else each ecosystem's lock). Checks OSV before downloading. `--frozen` for CI is still to do. | 1–4 | ✅ |
-| `usdk add <pkg>…` · `usdk remove <pkg>…` | `add react`, `add -D vitest`. npm resolves; usdk installs; manifests are restored if the install is blocked or fails. `add py:fastapi` is still to do. | 1, 5 | ✅ JS |
+| `usdk add <pkg>…` · `usdk remove <pkg>…` | `add react`, `add -D vitest`. npm resolves; usdk installs; manifests are restored if the install is blocked or fails (a `remove` stays if only something else is blocked). `add py:fastapi` is still to do. | 1, 5 | ✅ JS |
 | `usdk lock` · `usdk export` | Write `usdk.lock` from npm and uv · write `requirements.txt` back out from it. | 3 | ✅ |
 | `usdk store` · `usdk gc` | Store size and sharing stats · delete what no project uses. | 1 | ✅ |
 | `usdk shims install\|uninstall` | Route `npm install` and `pip install -r requirements.txt` through usdk (later pnpm, yarn, uv pip). | 3 | ✅ |
 | `usdk audit` | OSV advisories and malware, provenance coverage, look-alike and brand-new names. | 4 | ✅ |
-| `usdk upgrade <pkg> --test "<cmd>"` | Upgrade one JS or Python package, run the command, roll back automatically if it fails. | 5 | ✅ |
+| `usdk upgrade <pkg>… --test "<cmd>"` | Upgrade JS or Python packages, run the command, roll back automatically if it fails. A package that only others bring in moves as far as they allow, in the lock only. | 5 | ✅ |
 | `usdk why <pkg>` | Which chain of dependencies brought a package in. | 5 | ✅ |
 | `usdk mcp` | MCP server for agents: install, add, remove, upgrade, audit, why, lock. | 5 | ✅ |
 | `usdk dedupe <dirs> [--dry-run]` | Turn identical files in Pods, Gradle caches or build folders into APFS clones. | 6 | ✅ |
@@ -118,15 +118,25 @@ Decided:
   `[security] ignore` lists reviewed advisory IDs; `--allow-vulnerable` overrides once. If OSV is
   unreachable the install goes on with a warning (offline work keeps working). Install scripts run only
   when allow-listed, inside the macOS sandbox. `add` and `upgrade` never leave a half-changed project.
-- **Projects are untrusted input** (Nov 28, 2026): lock files and usdk.toml arrive with a cloned
-  repository, so nothing in them may reach outside the project or switch a protection off. Lock entries
-  must be folders inside `node_modules`; `[project] js` and `python` must be folders inside the project;
+- **A blocked project says how to get out** (Dec 31, 2026): the message, and `fix` in the JSON, give the
+  exact `usdk upgrade` command, or name what holds the package back. A Windows-only advisory blocks like
+  any other, because OSV has no reliable field for the platform.
+- **Rolling back never installs** (Dec 31, 2026): during `add`, `remove` and `upgrade` the old
+  `node_modules` and `.venv` wait in `.usdk/undo` and are moved back as they were, together with the
+  manifests and locks. A project that was blocked before is as blocked, and as uninstalled, afterwards.
+- **Projects are untrusted input** (Nov 28, 2026; extended Dec 31, 2026): lock files and usdk.toml
+  arrive with a cloned repository, so nothing in them may reach outside the project or switch a
+  protection off. Lock entries must be folders inside `node_modules`; `[project] js` and `python` must be folders inside the project;
   package names, versions and hashes may only hold the characters their registry allows; `[security]
   ignore` never applies to malware (only `--allow-vulnerable`, typed by a person, overrides a block, and
   the MCP server can't pass it), and the OSV lookup can only be skipped from the user's own environment
   (`USDK_OSV=off`), never from usdk.toml. Install scripts never run without a sandbox, and the sandbox also denies
-  opening apps or URLs, Apple events and launchd jobs. `gc` takes the store exclusively; every other
-  command holds it shared.
+  opening apps or URLs, Apple events and launchd jobs. No code of a project runs while usdk reads it:
+  npm gets `--allow-git=none`, uv gets `--no-build` and a limit of no new processes (`uv.rs`; an upgrade
+  needs one, so a limited trial run comes first), and Python always starts with `-I`. An npm address must
+  belong to the name and version that were looked up, and what the store has counts only under the name
+  it came in as. usdk removes links in place of its own files and never writes through them. `gc` takes
+  the store exclusively; every other command holds it shared.
 - **Name** (Nov 25, 2026): `usdk`, used for the command, the store (`~/.usdk/store`), `usdk.lock` and
   `usdk.toml`. It's free on crates.io and Homebrew. On npm and PyPI other projects hold `usdk` (npm: an
   "AI Agents SDK"), so those packages ship as `usdk-cli`, free on both, and still install the `usdk`

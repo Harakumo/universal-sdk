@@ -11,9 +11,9 @@ usdk builds on the existing tools instead of replacing them. Dependencies stay i
 `pyproject.toml`, packages come straight from the npm registry and PyPI, and `node_modules` and
 `.venv` keep their usual layout, so bundlers, editors and test runners work unchanged.
 
-**Status: early (version 0.2.1), macOS only.** usdk installs and runs real Next.js, Expo, Vite and
-FastAPI + PyTorch projects, and its riskiest code has had one focused review, not an independent
-audit. Read [Known limits](#known-limits) before you rely on it.
+**Status: early (version 0.2.2), macOS only.** usdk installs and runs real Next.js, Expo, Vite and
+FastAPI + PyTorch projects. Its riskiest code has been reviewed twice, but not by an independent
+auditor. Read [Known limits](#known-limits) before you rely on it.
 
 ## Why
 
@@ -62,8 +62,8 @@ usdk install
 |---|---|
 | `usdk install [dir]` | Installs JavaScript and Python packages from the store. Uses `usdk.lock` if there is one, and checks OSV before downloading |
 | `usdk lock` · `usdk export` | Writes one `usdk.lock` for both ecosystems · writes a `requirements.txt` back out of it |
-| `usdk add <pkg>` · `usdk remove <pkg>` | Changes a dependency; nothing changes if the install is blocked |
-| `usdk upgrade <pkg> --test "npm test"` | Upgrades one package and rolls back automatically if the tests fail |
+| `usdk add <pkg>` · `usdk remove <pkg>` | Changes a dependency. An `add` that gets blocked changes nothing; a `remove` stays, even if something else is blocked |
+| `usdk upgrade <pkg> --test "npm test"` | Upgrades packages, also those that only other packages bring in, and puts everything back if the install or the tests fail |
 | `usdk audit` · `usdk why <pkg>` | Advisories, malware, provenance and look-alike names · the chain that pulls a package in |
 | `usdk mcp` | An MCP server for AI agents: install, add, remove, upgrade, audit, why, lock |
 | `usdk shims install` | Makes `npm install` and `pip install -r requirements.txt` go through usdk; other npm and pip commands reach the real tools |
@@ -109,15 +109,15 @@ typed by a person.
 
 - **Checked before download.** Every locked version is looked up in [OSV](https://osv.dev) first.
   Known malware is always blocked. Advisories at or above `[security] block` (default `critical`)
-  stop the install; lower ones are listed. If OSV cannot be reached, the install goes on and says
-  `NOT CHECKED`.
+  stop the install; lower ones are listed. usdk then prints the command that fixes it, or names what
+  holds the package back. If OSV cannot be reached, the install goes on and says `NOT CHECKED`.
 - **Verified downloads.** Every download is checked against the hash in the lock file.
 - **Install scripts are off.** A package's install script runs only if you allow-list the package,
   and then inside the macOS sandbox, with no network and with writes limited to the package's folder
   and the temporary folders.
 - **Projects are untrusted input.** Lock files and `usdk.toml` arrive with a cloned repository, so
   usdk checks what it reads from them: nothing there may reach outside the project or switch a
-  protection off.
+  protection off, and none of the project's code runs while usdk reads it.
 
 How to report a vulnerability, and what has and has not been reviewed: [SECURITY.md](SECURITY.md).
 
@@ -133,11 +133,13 @@ comparison against npm and pnpm in [bench/results/phase1.md](bench/results/phase
   `usdk.lock`.
 - A project that pins versions with critical advisories is refused before anything downloads.
 - A scripted agent adds, upgrades and rolls back a dependency through `usdk mcp` with no human steps.
+- A blocked project is told a command that works, a failed change puts the same files back, and nothing
+  in a hostile project runs while usdk reads it: 30 checks in `bench/upgrade_gate.py`.
 - The Expo app builds for iOS and Android with its JavaScript from the store
   ([details](docs/phase6-results.md)).
 
-The first five were run again on the 0.2.0 build on Nov 28, 2026. The mobile builds were run the day
-before, on an earlier build.
+All but the last were run on 0.2.2 on Dec 31, 2026; the sizes and times above are from the Nov 28 run.
+The mobile builds were last run on Nov 27, on an earlier build.
 
 ## Known limits
 
@@ -157,6 +159,8 @@ before, on an earlier build.
 **Python**
 
 - Wheels only: a package that has to be built from source is refused.
+- Dependencies that only a project's own build code knows (`dynamic` in `pyproject.toml`) are not
+  read, because that would run the code. A `requirements.txt` next to it is used instead.
 - A `requirements.txt` without hashes is trusted to the digests PyPI serves, with no warning.
 - The Hugging Face model cache is not shared.
 
@@ -167,7 +171,7 @@ before, on an earlier build.
 - The sandbox for install scripts limits writes and the network, not reads.
 - `usdk upgrade --test` has no time limit, and stopping `add` or `upgrade` with Ctrl-C can leave
   changed manifests behind.
-- One focused review, no independent audit.
+- Two focused reviews, no independent audit.
 
 **Mobile**
 
@@ -204,7 +208,7 @@ The design, with the decisions behind it: [docs/spec.md](docs/spec.md).
 | `prototype/usdk/`, `usdk` | The first prototype, in plain Python, and its launcher (`./usdk install <project>`). It stays as the reference for behaviour |
 | `docs/spec.md` | The design: commands, lock format, store layout and decisions |
 | `test-projects/` | The apps the checks run against. `bad-app` pins vulnerable versions on purpose: never install it outside a test |
-| `bench/` | The benchmark (`run_bench.py`), the agent check (`agent_gate.py`), clone-aware sizes (`clone_size.py`) and recorded results |
+| `bench/` | The benchmark (`run_bench.py`), the agent check (`agent_gate.py`), the upgrade and hostile-project checks (`upgrade_gate.py`), clone-aware sizes (`clone_size.py`) and recorded results |
 | `site/` | The source of the [product page](https://harakumo.github.io/universal-sdk/), published with GitHub Pages |
 | `install.sh`, `scripts/package-release.sh` | The installer, and the script that builds the release archive it downloads |
 

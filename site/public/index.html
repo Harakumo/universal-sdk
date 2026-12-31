@@ -223,8 +223,8 @@
   .list li b { color: var(--text); font-weight: 600; }
   .list .icon { width: 20px; height: 20px; color: var(--accent); margin-top: 3px; }
   .gate { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .gate h3 { padding: 18px 20px; border-bottom: 1px solid var(--border); font-size: 16px; }
-  .gate h3 span { color: var(--accent); font-family: var(--mono); font-size: 14px; float: right; }
+  .gate h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 18px 20px; border-bottom: 1px solid var(--border); font-size: 16px; }
+  .gate h3 span { color: var(--accent); font-family: var(--mono); font-size: 14px; }
   .gate ol { list-style: none; margin: 0; padding: 8px 0; counter-reset: s; }
   .gate li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 9px 20px; font-size: 14.5px; color: var(--muted); }
   .gate li .icon { width: 18px; height: 18px; color: var(--accent); stroke-width: 2.4; margin-top: 2px; }
@@ -330,7 +330,7 @@
     <div class="wrap">
       <div class="hero-grid">
         <div>
-          <span class="badge"><span class="dot" aria-hidden="true"></span>Open source &middot; early release 0.2.1 &middot; macOS</span>
+          <span class="badge"><span class="dot" aria-hidden="true"></span>Open source &middot; early release 0.2.2 &middot; macOS</span>
           <h1>Every package stored once. <em>Linked into every project.</em></h1>
           <p class="lead">Universal SDK (<code>usdk</code>) keeps one content-addressed package store per machine for JavaScript and Python. Projects get
             copy-on-write clones instead of copies, every install is checked for malware and known vulnerabilities before
@@ -348,14 +348,14 @@
         <div class="term" role="img" aria-label="Terminal: usdk install sets up a Next.js and FastAPI repository from one lock file after an OSV check, with everything already in the store">
           <div class="term-bar"><i></i><i></i><i></i><span>next.js + fastapi repo, warm store</span></div>
 <pre><span class="t-p">$</span> <span class="t-c">usdk install</span>
-<span class="t-m">usdk 0.2.0 | store: ~/.usdk/store/v1 | from usdk.lock</span>
+<span class="t-m">usdk 0.2.2 | store: ~/.usdk/store/v1 | from usdk.lock</span>
   <span class="t-b">audit</span>   450 package versions checked (osv.dev):
           <span class="t-g">no known vulnerabilities or malware</span>
   <span class="t-b">js</span>      361 packages (356 already in the store),
-          21548 files  <span class="t-m">[2.18s]</span>
+          21556 files  <span class="t-m">[2.32s]</span>
           link method: Clone
   <span class="t-b">python</span>  23 wheels for Python 3.13 (23 already in
-          the store), 1965 files  <span class="t-m">[0.64s]</span></pre>
+          the store), 1965 files  <span class="t-m">[0.35s]</span></pre>
         </div>
       </div>
       <div class="stats">
@@ -549,13 +549,13 @@
             <div class="ic"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></div>
             <h3>Vulnerabilities and malware</h3>
             <p>Every locked version is looked up in OSV, the open advisory database. Malware is always blocked; critical advisories stop
-              the install by default, with the fixed version named. You choose the level, and record advisories you have reviewed.</p>
+              the install by default, and usdk names the command that fixes it, or what holds the package back. You choose the level.</p>
           </div>
           <div class="card">
             <div class="ic blue"><svg class="icon" aria-hidden="true"><use href="#i-wifi-off"/></svg></div>
             <h3>Install scripts off, sandboxed when allowed</h3>
             <p>Packages run install scripts only if you allow them by name, and then inside a macOS sandbox with no network and no
-              writes outside their own folder and the system's temporary folders.</p>
+              writes outside their own folder and the system's temporary folders. A project's own code never runs while usdk reads it.</p>
           </div>
           <div class="card">
             <div class="ic amber"><svg class="icon" aria-hidden="true"><use href="#i-badge"/></svg></div>
@@ -564,7 +564,7 @@
               exact locked tarball. New names one keystroke away from a popular package, or published in the last 30 days, get a warning.</p>
           </div>
         </div>
-        <div class="term" role="img" aria-label="Terminal: usdk stops an install because minimist 1.2.5 and PyYAML 5.3 have critical advisories, and names the fixed versions">
+        <div class="term" role="img" aria-label="Terminal: usdk stops an install because minimist 1.2.5 and PyYAML 5.3 have critical advisories, and says how to fix both">
           <div class="term-bar"><i></i><i></i><i></i><span>a project with old pins</span></div>
 <pre><span class="t-p">$</span> <span class="t-c">usdk install</span>
   <span class="t-b">audit</span>   3 package versions checked (osv.dev):
@@ -582,6 +582,8 @@
           <span class="t-m">... 4 more warnings</span>
 
 <span class="t-m">usdk: install stopped before downloading anything.</span>
+  to fix it, run: <span class="t-g">usdk upgrade minimist@1.2.6</span>
+  pyyaml@5.3: ask for 5.4 or later in requirements.txt
 <span class="t-m">exit 1</span></pre>
         </div>
       </div>
@@ -603,7 +605,7 @@
           </ul>
         </div>
         <div class="gate">
-          <h3>Agent test, no human steps <span>8/8 in 8 s</span></h3>
+          <h3>Agent test, no human steps <span>11/11 in 13 s</span></h3>
           <ol>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Connects over MCP and lists usdk's tools</span></li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Installs a React + FastAPI project</span></li>
@@ -612,6 +614,9 @@
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Upgrades to <b>4.17.21</b>; tests pass, change kept</span></li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Upgrades to <b>4.18.1</b>; tests fail, <b>rolled back</b> automatically</span></li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Changes <b>numpy</b>; tests fail, Python environment rolled back</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Opens a blocked project and gets the command that fixes it</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Runs it: the project installs, <b>package.json</b> unchanged</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Fails an upgrade in a blocked project; nothing gets installed</span></li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Tries to pass a flag as a package name; refused</span></li>
           </ol>
         </div>
@@ -713,7 +718,7 @@
 
 <footer>
   <div class="wrap">
-    <span><b style="color:var(--text)">Universal SDK</b> &middot; command: <code>usdk</code> &middot; open source under MIT OR Apache-2.0 &middot; version 0.2.1 &middot; <a href="https://github.com/Harakumo/universal-sdk">GitHub</a></span>
+    <span><b style="color:var(--text)">Universal SDK</b> &middot; command: <code>usdk</code> &middot; open source under MIT OR Apache-2.0 &middot; version 0.2.2 &middot; <a href="https://github.com/Harakumo/universal-sdk">GitHub</a></span>
     <span>Numbers on this page come from our own benchmarks on an Apple M3 Max, November 2026.</span>
   </div>
 </footer>

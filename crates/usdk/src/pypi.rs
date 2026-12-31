@@ -25,6 +25,7 @@ use crate::net::Net;
 use crate::store::{Index, Store};
 use crate::tags::{self, Interp};
 use crate::util::{self, safe_rel};
+use crate::uv;
 
 /// Run inside the target interpreter to learn its version, platform and install folders.
 const INFO: &str = r#"
@@ -220,11 +221,8 @@ pub fn find_python(project: &Path, requested: Option<&str>) -> String {
     if let Ok(text) = fs::read_to_string(project.join(".python-version")) {
         match version_request(text.lines().next().unwrap_or("")) {
             Some(wanted) => {
-                if let Ok(out) = Command::new("uv").args(["python", "find", wanted]).output() {
-                    let found = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                    if out.status.success() && !found.is_empty() {
-                        return found;
-                    }
+                if let Some(found) = uv::find(wanted) {
+                    return found;
                 }
             }
             None => {
@@ -233,6 +231,22 @@ pub fn find_python(project: &Path, requested: Option<&str>) -> String {
         }
     }
     "python3".to_string()
+}
+
+/// Is pyproject.toml the file that lists this project's dependencies? With `dynamic =
+/// ["dependencies"]` only the project's build code knows them. usdk doesn't run that, but it nearly
+/// always takes them from the requirements file next to it.
+fn lists_dependencies(project: &Path) -> bool {
+    let text = fs::read_to_string(project.join("pyproject.toml")).unwrap_or_default();
+    let file: toml::Table = toml::from_str(&text).unwrap_or_default();
+    let dynamic = file
+        .get("project")
+        .and_then(|p| p.get("dynamic")?.as_array())
+        .is_some_and(|fields| fields.iter().any(|f| f.as_str() == Some("dependencies")));
+    let requirements = ["requirements.txt", "requirements.in"]
+        .iter()
+        .any(|name| project.join(name).exists());
+    text.contains("[project]") && !(dynamic && requirements)
 }
 
 /// Pinned requirements for this machine. A pinned requirements.txt is used as is; uv.lock,
@@ -249,28 +263,25 @@ fn requirements_for(project: &Path, python: &str, store: &Store) -> Result<(Stri
     let tmp = store.tmp_path();
     fs::create_dir_all(&tmp)?;
     let out = tmp.join("requirements.txt");
+    let uv = uv::Uv::new(python)?;
     let compile = |input: &Path| -> Result<()> {
-        let mut command = Command::new("uv");
-        command
-            .args([
-                "pip",
-                "compile",
-                "--quiet",
-                "--generate-hashes",
-                "--python",
-                python,
-                "-o",
-            ])
-            .arg(&out)
-            .arg(input)
-            .current_dir(project);
-        run(&mut command, "uv pip compile")
+        let mut command = uv.read(project, &["pip", "compile", "--generate-hashes"]);
+        let hint = match input.ends_with("pyproject.toml") {
+            true => format!(
+                ". If this project needs that and you trust it, first run `uv pip compile \
+                 pyproject.toml --generate-hashes -o requirements.txt` yourself, in {}",
+                project.display()
+            ),
+            false => String::new(),
+        };
+        run(command.arg("-o").arg(&out).arg(input), "uv pip compile")
+            .with_context(|| format!("uv could not pin the versions. {}{hint}", uv::RULE))
     };
     let note = if project.join("uv.lock").exists() {
         let universal = tmp.join("universal.txt");
-        let mut export = Command::new("uv");
-        export
-            .args([
+        let mut export = uv.read(
+            project,
+            &[
                 "export",
                 "--frozen",
                 "--no-emit-project",
@@ -278,17 +289,12 @@ fn requirements_for(project: &Path, python: &str, store: &Store) -> Result<(Stri
                 "--no-hashes",
                 "--format",
                 "requirements-txt",
-                "-o",
-            ])
-            .arg(&universal)
-            .current_dir(project);
-        run(&mut export, "uv export")?;
+            ],
+        );
+        run(export.arg("-o").arg(&universal), "uv export")?;
         compile(&universal)?;
         "uv.lock (pinned for this machine by uv)"
-    } else if fs::read_to_string(project.join("pyproject.toml"))
-        .map(|t| t.contains("[project]"))
-        .unwrap_or(false)
-    {
+    } else if lists_dependencies(project) {
         compile(Path::new("pyproject.toml"))?;
         "pyproject.toml (resolved by uv)"
     } else if req.exists() {
@@ -405,7 +411,10 @@ fn pick(
             ..
         }) = store.read_index("pypi", sha)?
         {
-            if let Some(r) = tags::wheel_rank(&name, rank) {
+            // The lock could give the hash of another package. Then PyPI's list of files decides.
+            let (named, version) = name_version(&name);
+            let same = normalize(&named) == normalize(&req.name) && version == req.version;
+            if let Some(r) = tags::wheel_rank(&name, rank).filter(|_| same) {
                 if best.as_ref().is_none_or(|b| r < b.0) {
                     best = Some((r, sha.clone(), name, None));
                 }
@@ -736,7 +745,11 @@ pub fn lock_requirements(
 
 pub fn python_version(python: &str) -> Result<String> {
     let out = Command::new(python)
-        .args(["-c", "import sys; print('%d.%d' % sys.version_info[:2])"])
+        .args([
+            "-I",
+            "-c",
+            "import sys; print('%d.%d' % sys.version_info[:2])",
+        ])
         .output()
         .context("running Python")?;
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
@@ -753,6 +766,7 @@ pub fn install(
     jobs: usize,
     python: &str,
     compile: bool,
+    undo: Option<&util::Undo>,
     quiet: bool,
 ) -> Result<Report> {
     let started = Instant::now();
@@ -805,8 +819,7 @@ pub fn install(
     })?;
     let fetched = Instant::now();
 
-    let state_dir = home.join(".usdk");
-    fs::create_dir_all(&state_dir)?;
+    let state_dir = util::own_dir(home)?;
     let probe = store.probe_file()?;
     let method = link::choose(link_mode, &probe, &state_dir);
     let _ = fs::remove_file(&probe);
@@ -839,12 +852,14 @@ pub fn install(
     } else {
         HashMap::new()
     };
-    util::remove_path(&project.join(".venv"))?; // start clean
-    util::remove_path(&venv_dir)?;
+    util::clear(&project.join(".venv"), undo)?; // start clean
+    util::clear(&venv_dir, undo)?;
     // A venv is a folder with a link to the interpreter, pyvenv.cfg and an empty site-packages.
+    // -I: without it Python looks for its modules in the current folder first, so a venv.py in the
+    // project would run.
     run(
         Command::new(python)
-            .args(["-m", "venv", "--without-pip"])
+            .args(["-I", "-m", "venv", "--without-pip"])
             .arg(&venv_dir),
         "python -m venv",
     )?;
@@ -883,7 +898,7 @@ pub fn install(
     if compile {
         run(
             Command::new(&venv_python)
-                .args(["-m", "compileall", "-q"])
+                .args(["-I", "-S", "-m", "compileall", "-q"]) // -S: and no .pth file of a package
                 .arg(&venv.purelib),
             "compiling bytecode",
         )?;

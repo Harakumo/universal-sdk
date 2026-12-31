@@ -24,10 +24,23 @@ use crate::link::{self, Method};
 use crate::lockfile::JsPackage;
 use crate::net::Net;
 use crate::scripts::{self, ScriptRun};
+use crate::security::{is_name, is_version};
 use crate::store::{Index, Store};
 use crate::util::{self, safe_rel};
 
 const HASHES: [&str; 4] = ["sha1", "sha256", "sha384", "sha512"]; // weakest to strongest
+
+/// npm only ever changes the lock for usdk. git stays off: a project's .npmrc can name any program
+/// as its "git", and npm would run it for a git dependency (which usdk can't install yet anyway).
+pub const LOCK_ONLY: [&str; 7] = [
+    "--package-lock-only",
+    "--ignore-scripts",
+    "--allow-git=none", // since npm 11.9
+    "--git=git",
+    "--no-audit",
+    "--no-fund",
+    "--loglevel=error",
+];
 
 pub struct Package {
     pub path: String,
@@ -222,14 +235,8 @@ fn find_lock(project: &Path, store: &Store) -> Result<(PathBuf, String, Option<P
     }
     let status = Command::new("npm")
         .env("USDK_SHIM_BYPASS", "1")
-        .args([
-            "install",
-            "--package-lock-only",
-            "--ignore-scripts",
-            "--no-audit",
-            "--no-fund",
-            "--loglevel=error",
-        ])
+        .arg("install")
+        .args(LOCK_ONLY)
         .current_dir(&tmp)
         .stdout(Stdio::null())
         .status()
@@ -241,6 +248,55 @@ fn find_lock(project: &Path, store: &Store) -> Result<(PathBuf, String, Option<P
         );
     }
     Ok((tmp.join("package-lock.json"), note, Some(tmp)))
+}
+
+/// The other package manager whose lock file this project uses, when it has no package-lock.json.
+pub fn other_tool(project: &Path) -> Option<&'static str> {
+    let has = |name: &str| project.join(name).exists();
+    if has("package-lock.json") {
+        return None;
+    }
+    let tools = [
+        ("yarn.lock", "yarn"),
+        ("pnpm-lock.yaml", "pnpm"),
+        ("bun.lock", "bun"),
+    ];
+    tools
+        .iter()
+        .find(|(file, _)| has(file))
+        .map(|(_, tool)| *tool)
+}
+
+/// One place where package-lock.json puts a package.
+pub struct Placed {
+    pub path: String,
+    /// The folder's name. It differs from the package's name for an alias ("x": "npm:y@1").
+    pub folder: String,
+    pub name: String,
+    pub version: String,
+}
+
+/// Every copy of every package in package-lock.json; none when there is no such file.
+pub fn copies(project: &Path) -> Vec<Placed> {
+    let lock: Value = fs::read(project.join("package-lock.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or(Value::Null);
+    let packages = lock["packages"].as_object();
+    packages
+        .into_iter()
+        .flatten()
+        .filter_map(|(path, entry)| {
+            let folder = path.rsplit_once("node_modules/")?.1.to_string();
+            Some(Placed {
+                path: path.clone(),
+                name: entry["name"].as_str().unwrap_or(&folder).to_string(),
+                version: entry["version"].as_str().unwrap_or("?").to_string(),
+                folder,
+            })
+        })
+        .filter(|c| is_name(&c.folder) && is_name(&c.name) && is_version(&c.version))
+        .collect()
 }
 
 /// Every package entry of a package-lock.json, for all platforms (filtering happens at install).
@@ -255,6 +311,9 @@ pub fn entries_from_package_lock(path: &Path) -> Result<Vec<JsPackage>> {
     for (path, meta) in entries {
         if path.is_empty() || meta["inBundle"] == Value::Bool(true) {
             continue; // the project itself / shipped inside its parent's tarball
+        }
+        if path.chars().any(char::is_control) {
+            bail!("package-lock.json has a folder name with a line break or another control character; refusing to use it");
         }
         if meta["link"] == Value::Bool(true) {
             bail!("{path}: npm workspaces (linked packages) are not supported yet");
@@ -500,6 +559,7 @@ pub fn install(
     link_mode: &str,
     jobs: usize,
     allow_scripts: &[String],
+    undo: Option<&util::Undo>,
     quiet: bool,
 ) -> Result<Report> {
     let started = Instant::now();
@@ -509,16 +569,31 @@ pub fn install(
         unique.entry(pkg.key.as_str()).or_insert(pkg); // the same tarball can sit at several paths
     }
     let keys: Vec<String> = unique.keys().map(|k| k.to_string()).collect();
-    let missing: Vec<&Package> = unique
-        .values()
-        .filter(|p| !store.has_index("npm", &p.key))
-        .copied()
-        .collect();
-
     let node_modules = home.join("node_modules");
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(jobs.max(1))
         .build()?;
+    // What the store has under this very name and version. A lock could give the hash of another
+    // package; then the download has to show what belongs to that hash.
+    let mut indexes: HashMap<String, Index> = pool.install(|| {
+        unique
+            .par_iter()
+            .filter_map(|(key, pkg)| {
+                let found = store.read_index("npm", key).transpose()?;
+                let same = |i: &Index| i.name == pkg.name && i.version == pkg.version;
+                match found {
+                    Ok(index) if !same(&index) => None,
+                    found => Some(found.map(|index| (key.to_string(), index))),
+                }
+            })
+            .collect::<Result<_>>()
+    })?;
+    let missing: Vec<&Package> = unique
+        .values()
+        .filter(|p| !indexes.contains_key(&p.key))
+        .copied()
+        .collect();
+
     let net = Net::new();
     if !missing.is_empty() && !quiet {
         eprintln!(
@@ -536,21 +611,16 @@ pub fn install(
 
     // Everything that can fail for reasons outside the project (downloads, a damaged store) comes
     // before the old node_modules is removed, so a failed install leaves the project as it was.
-    let state_dir = home.join(".usdk");
-    fs::create_dir_all(&state_dir)?;
+    let state_dir = util::own_dir(home)?;
     let probe = store.probe_file()?;
     let method = link::choose(link_mode, &probe, &state_dir);
     let _ = fs::remove_file(&probe);
-    let indexes: HashMap<String, Index> = pool.install(|| {
-        keys.par_iter()
-            .map(|key| -> Result<(String, Index)> {
-                let index = store
-                    .read_index("npm", key)?
-                    .with_context(|| format!("store is missing the index for {key}"))?;
-                Ok((key.clone(), index))
-            })
-            .collect::<Result<HashMap<_, _>>>()
-    })?;
+    for pkg in &missing {
+        let index = store
+            .read_index("npm", &pkg.key)?
+            .with_context(|| format!("store is missing the index for {}", pkg.key))?;
+        indexes.insert(pkg.key.clone(), index);
+    }
     let trees: HashMap<String, PathBuf> = if method == Method::Clone {
         pool.install(|| {
             keys.par_iter()
@@ -562,8 +632,8 @@ pub fn install(
     } else {
         HashMap::new()
     };
-    util::remove_path(&project.join("node_modules"))?; // start clean, like `npm ci`
-    util::remove_path(&node_modules)?;
+    util::clear(&project.join("node_modules"), undo)?; // start clean, like `npm ci`
+    util::clear(&node_modules, undo)?;
     fs::create_dir_all(&node_modules)?;
     // Parents before children: node_modules/a must exist before node_modules/a/node_modules/b.
     let mut by_depth: BTreeMap<usize, Vec<&Package>> = BTreeMap::new();

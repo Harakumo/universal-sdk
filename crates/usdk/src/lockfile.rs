@@ -127,7 +127,9 @@ pub fn write_lock(root: &Path, lock: &UsdkLock) -> Result<()> {
     let body = toml::to_string(lock).context("writing usdk.lock")?;
     let text =
         format!("# usdk.lock: written by `usdk lock`. Commit it; don't edit it by hand.\n{body}");
-    fs::write(root.join(LOCK), text)?;
+    let path = root.join(LOCK);
+    crate::util::drop_link(&path)?;
+    fs::write(path, text)?;
     Ok(())
 }
 

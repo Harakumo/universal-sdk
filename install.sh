@@ -8,7 +8,7 @@
 # nothing as root and changes no shell settings.
 #
 # Settings (environment variables):
-#   USDK_VERSION        a release tag such as v0.2.1 (default: the latest release)
+#   USDK_VERSION        a release tag such as v0.2.2 (default: the latest release)
 #   USDK_INSTALL_DIR    where the binary goes (default: ~/.local/bin)
 #   USDK_DOWNLOAD_BASE  download from this address instead of GitHub Releases: an https:// mirror,
 #                       or a file:// folder to try a build before it is released

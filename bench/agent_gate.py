@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Phase 5 gate: an "agent" that only speaks MCP to `usdk mcp` adds, upgrades and rolls back a
-dependency with no human steps (JS and Python), on a scratch copy of test-projects/project-a.
+dependency with no human steps (JS and Python), on a scratch copy of test-projects/project-a. It also
+gets a blocked project going, and can't get blocked packages installed.
 
     python3 bench/agent_gate.py [--keep]
+
+Set USDK_BIN to test another binary than target/release/usdk.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -12,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-USDK = REPO / "target" / "release" / "usdk"
+USDK = os.environ.get("USDK_BIN") or REPO / "target" / "release" / "usdk"
 PIN_LODASH = "node -e \"process.exit(require('lodash/package.json').version === '4.17.21' ? 0 : 1)\""
 PIN_NUMPY = ".venv/bin/python -c \"import numpy, sys; sys.exit(0 if numpy.__version__ == '2.5.5' else 1)\""
 
@@ -49,6 +53,15 @@ class Agent:
     def close(self):
         self.proc.stdin.close()
         self.proc.wait(timeout=10)
+
+
+def blocked_project(folder):
+    """An app whose lock has a cross-spawn with a critical advisory, brought in by cross-env."""
+    folder.mkdir()
+    (folder / "package.json").write_text('{"name": "blocked", "version": "1.0.0", "dependencies": {"cross-env": "7.0.3"}}')
+    npm = ["npm", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"]
+    for step in (["install", "cross-spawn@7.0.6"], ["uninstall", "cross-spawn"]):  # the lock keeps 7.0.6
+        subprocess.run([*npm, *step], cwd=folder, check=True, stdout=subprocess.DEVNULL)
 
 
 def main():
@@ -99,6 +112,28 @@ def main():
             "Python: change numpy, tests fail, rolled back",
             out.get("ok") is False and out.get("rolled_back") and venv_numpy == "2.5.5" and "numpy==2.5.5" in pins,
             f"tried {out.get('to')}; .venv back on {venv_numpy}",
+        )
+
+        blocked = work / "blocked"
+        blocked_project(blocked)
+        manifest = (blocked / "package.json").read_text()
+        out, err = agent.tool("install", project=str(blocked))
+        fix = (out.get("fix") or [{}])[0]
+        check("a blocked project says what to upgrade", err and not (blocked / "node_modules").exists(), fix.get("command", ""))
+        out, _ = agent.tool("upgrade", packages=fix.get("packages"), ecosystem=fix.get("ecosystem"), project=str(blocked))
+        check(
+            "that upgrade unblocks it, package.json unchanged",
+            out.get("ok") and (blocked / "node_modules/cross-spawn").exists() and (blocked / "package.json").read_text() == manifest,
+            f"{out.get('from')} -> {out.get('to')}",
+        )
+
+        bad = work / "bad"
+        shutil.copytree(REPO / "test-projects" / "bad-app", bad, ignore=shutil.ignore_patterns("node_modules", ".venv", ".usdk"))
+        out, _ = agent.tool("upgrade", package="lodash", project=str(bad))
+        check(
+            "a failed upgrade of a blocked project installs nothing",
+            out.get("ok") is False and out.get("rolled_back") and not (bad / "node_modules").exists(),
+            (out.get("fix") or [{}])[0].get("command", ""),
         )
 
         out, _ = agent.tool("add", packages=["--allow-vulnerable"])

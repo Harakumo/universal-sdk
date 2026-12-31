@@ -19,20 +19,22 @@ fn tools() -> Value {
     let object = |properties: Value, required: Value| json!({"type": "object", "properties": properties, "required": required});
     json!([
         {"name": "install",
-         "description": "Install the project's JS and Python dependencies from the shared store (from usdk.lock when present). Stops before downloading anything if a locked version is malware or has an advisory at or above the block level.",
+         "description": "Install the project's JS and Python dependencies from the shared store (from usdk.lock when present). Stops before downloading anything if a locked version is malware or has an advisory at or above the block level; `fix` then says what to upgrade.",
          "inputSchema": object(json!({"project": project, "only": {"type": "string", "enum": ["js", "python"]}}), json!([]))},
         {"name": "add",
          "description": "Add JS packages (npm picks the versions), warn about look-alike or brand-new names, then install. package.json and the locks are put back if the install is blocked or fails.",
          "inputSchema": object(json!({"packages": {"type": "array", "items": {"type": "string"}, "description": "e.g. [\"zod\", \"lodash@4.17.21\"]"},
                                       "dev": {"type": "boolean"}, "project": project}), json!(["packages"]))},
         {"name": "remove",
-         "description": "Remove JS packages, then install.",
+         "description": "Remove JS packages, then install. If another package is blocked, nothing is installed, but package.json and the locks keep the removal.",
          "inputSchema": object(json!({"packages": {"type": "array", "items": {"type": "string"}}, "project": project}), json!(["packages"]))},
         {"name": "upgrade",
-         "description": "Upgrade one JS or Python package (to the latest version, or the one given), run the test command, and roll back manifests, locks and installed files automatically if the tests fail.",
-         "inputSchema": object(json!({"package": {"type": "string", "description": "e.g. lodash, lodash@4.17.21, torch==2.15.0"},
+         "description": "Upgrade JS or Python packages, run the test command, and roll back manifests, locks and installed files automatically if the tests fail. A package the project lists goes to the latest version, or the one given; one that other packages bring in moves as far as they allow, without a change to package.json. When `install` is blocked, its `fix` field holds the `packages` and `ecosystem` to pass here; upgrade them together.",
+         "inputSchema": object(json!({"packages": {"type": "array", "items": {"type": "string"}, "description": "e.g. [\"lodash\"], [\"react@19\", \"react-dom@19\"], [\"torch==2.15.0\"]"},
+                                      "package": {"type": "string", "description": "One package, instead of `packages`"},
+                                      "ecosystem": {"type": "string", "enum": ["js", "python"], "description": "Needed only when both have a package of this name"},
                                       "test": {"type": "string", "description": "Shell command run from the project folder, e.g. \"npm test\""},
-                                      "project": project}), json!(["package"]))},
+                                      "project": project}), json!([]))},
         {"name": "audit",
          "description": "Check every locked package against OSV (vulnerabilities and malware), report provenance coverage, and flag look-alike or brand-new direct dependencies.",
          "inputSchema": object(json!({"project": project}), json!([]))},
@@ -86,10 +88,15 @@ fn args_for(name: &str, a: &Value) -> Result<Vec<String>, String> {
             out.extend(["--project".into(), project]);
         }
         "upgrade" => {
-            out.extend([
-                "upgrade".into(),
-                text("package")?.ok_or("package is required")?,
-            ]);
+            out.push("upgrade".into());
+            let one = text("package")?;
+            if one.is_none() || !a["packages"].is_null() {
+                out.extend(list("packages")?);
+            }
+            out.extend(one);
+            if let Some(ecosystem) = text("ecosystem")? {
+                out.extend(["--ecosystem".into(), ecosystem]);
+            }
             if let Some(test) = a["test"].as_str() {
                 out.push(format!("--test={test}")); // one argument, so it can't add flags
             }
@@ -180,6 +187,16 @@ mod tests {
     fn tool_arguments_cannot_smuggle_flags() {
         assert!(args_for("add", &json!({"packages": ["zod", "--allow-vulnerable"]})).is_err());
         assert!(args_for("upgrade", &json!({"package": "--help"})).is_err());
+        assert!(args_for("upgrade", &json!({"packages": ["a", "--allow-vulnerable"]})).is_err());
+        assert!(args_for("upgrade", &json!({})).is_err());
+        assert_eq!(
+            args_for(
+                "upgrade",
+                &json!({"packages": ["a", "b"], "ecosystem": "python"})
+            )
+            .unwrap()[1..5],
+            ["upgrade", "a", "b", "--ecosystem"]
+        );
         let ok = args_for(
             "upgrade",
             &json!({"package": "lodash@4.17.21", "test": "npm test -- --watch=false"}),

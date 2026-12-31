@@ -1,5 +1,6 @@
 //! usdk: one content-addressed package store per machine, linked into projects instead of
 //! copied. JavaScript and Python; see docs/spec.md.
+mod fix;
 mod link;
 mod lockfile;
 mod mcp;
@@ -13,6 +14,7 @@ mod shims;
 mod store;
 mod tags;
 mod util;
+mod uv;
 mod why;
 
 use std::fs;
@@ -120,10 +122,12 @@ enum Cmd {
         #[arg(long)]
         python: Option<String>,
     },
-    /// Upgrade one package, run your tests, and roll everything back if they fail
+    /// Upgrade packages, run your tests, and roll everything back if they fail
     Upgrade {
-        /// The package, optionally with a version: lodash, lodash@4.17.21, torch==2.15.0
-        package: String,
+        /// Packages, optionally with a version: lodash, lodash@4.17.21, torch==2.15.0. One that other
+        /// packages bring in moves as far as they allow; package.json stays as it is
+        #[arg(required = true)]
+        packages: Vec<String>,
         /// Command run from the project folder after the upgrade, e.g. "npm test"
         #[arg(long)]
         test: Option<String>,
@@ -227,7 +231,9 @@ fn run(cli: Cli) -> Result<Value> {
     }
     let store = store::Store::open(cli.store)?;
     match cli.command {
-        Cmd::Install { project, opts } => install(&store, &project, &opts, quiet),
+        Cmd::Install { project, opts } => {
+            install(&store, &project, &opts, None, &fix::Asked::Nothing, quiet)
+        }
         Cmd::Lock { project, python } => lock(&store, &project, python.as_deref(), quiet),
         Cmd::Add {
             packages,
@@ -241,8 +247,9 @@ fn run(cli: Cli) -> Result<Value> {
             if !quiet {
                 security::print_name_warnings(&warnings);
             }
-            let mut out = edit_and_install(&store, &project, &opts, quiet, |js| {
-                npm_edit(js, "install", &packages, dev)
+            let mut out = edit_and_install(&store, &project, &opts, Some(&names), quiet, |js| {
+                let save = if dev { "--save-dev" } else { "--save" };
+                npm_lock(js, &["install", save], &packages)
             })?;
             out["name_warnings"] = serde_json::to_value(&warnings)?;
             Ok(out)
@@ -253,13 +260,13 @@ fn run(cli: Cli) -> Result<Value> {
             mut opts,
         } => {
             opts.only.get_or_insert_with(|| "js".into());
-            edit_and_install(&store, &project, &opts, quiet, |js| {
-                npm_edit(js, "uninstall", &packages, false)
+            edit_and_install(&store, &project, &opts, None, quiet, |js| {
+                npm_lock(js, &["uninstall"], &packages)
             })
         }
         Cmd::Audit { project, python } => audit(&store, &project, python.as_deref(), quiet),
         Cmd::Upgrade {
-            package,
+            packages,
             test,
             ecosystem,
             project,
@@ -267,7 +274,7 @@ fn run(cli: Cli) -> Result<Value> {
         } => upgrade(
             &store,
             &project,
-            &package,
+            &packages,
             test.as_deref(),
             ecosystem.as_deref(),
             &opts,
@@ -362,14 +369,8 @@ fn python_for(f: &Folders, requested: Option<&str>) -> String {
     if let Some(version) = &f.config.project.python_version {
         match pypi::version_request(version) {
             Some(wanted) => {
-                if let Ok(out) = Command::new("uv")
-                    .args(["python", "find", wanted])
-                    .output()
-                {
-                    let found = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                    if out.status.success() && !found.is_empty() {
-                        return found;
-                    }
+                if let Some(found) = uv::find(wanted) {
+                    return found;
                 }
             }
             None => eprintln!(
@@ -447,7 +448,15 @@ fn plan(
     })
 }
 
-fn install(store: &store::Store, project: &Path, opts: &InstallOpts, quiet: bool) -> Result<Value> {
+/// `undo` keeps the old node_modules or .venv, for commands that may have to put it back.
+fn install(
+    store: &store::Store,
+    project: &Path,
+    opts: &InstallOpts,
+    undo: Option<&util::Undo>,
+    asked: &fix::Asked,
+    quiet: bool,
+) -> Result<Value> {
     let f = folders(project)?;
     let plan = plan(store, &f, opts.only.as_deref(), opts.python.as_deref())?;
     let link_mode = opts
@@ -474,7 +483,7 @@ fn install(store: &store::Store, project: &Path, opts: &InstallOpts, quiet: bool
     let policy = security::Policy::from_config(&f.config.security)?;
     let vulns = security::check_vulnerabilities(
         store,
-        &security::queries(plan.js_entries(), plan.py_packages()),
+        &security::queries(plan.js_entries(), plan.py_packages())?,
         &policy,
     );
     if !quiet {
@@ -483,17 +492,23 @@ fn install(store: &store::Store, project: &Path, opts: &InstallOpts, quiet: bool
     let blocked = vulns.blocked;
     out["audit"] = serde_json::to_value(&vulns)?;
     if blocked > 0 && !opts.allow_vulnerable {
-        let message = format!(
-            "install stopped before downloading anything: {blocked} advisories at or above the block level ({:?}). \
-             Upgrade those packages, list advisory IDs you have reviewed under [security] ignore in usdk.toml, \
-             or rerun with --allow-vulnerable.",
-            policy.block_at
-        );
+        // A folder from $USDK_MODULES_DIR is there for the next command too.
+        let from_env = std::env::var_os("USDK_MODULES_DIR").map(PathBuf::from);
+        let modules_dir = opts.modules_dir.as_deref();
+        let modules_dir = modules_dir.filter(|dir| from_env.as_deref() != Some(dir));
+        let advice = fix::advice(project, &f.js, &f.py, modules_dir, &vulns, asked);
+        let mut lines = vec![format!(
+            "install stopped before downloading anything: {blocked} {} at or above the block level ({})",
+            if blocked == 1 { "advisory" } else { "advisories" },
+            format!("{:?}", policy.block_at).to_ascii_lowercase()
+        )];
+        lines.extend(advice.lines());
         if !quiet {
-            eprintln!("usdk: {message}");
+            eprintln!("usdk: {}", lines.join("\n      "));
         }
         out["ok"] = json!(false);
-        out["error"] = json!(message);
+        out["error"] = json!(lines.join("; "));
+        out["fix"] = json!(advice.fixes);
         return Ok(out);
     }
     if blocked > 0 && !quiet {
@@ -505,7 +520,7 @@ fn install(store: &store::Store, project: &Path, opts: &InstallOpts, quiet: bool
     if let Some((dir, entries, note)) = &plan.js {
         let home = util::modules_home(dir, opts.modules_dir.as_deref())?;
         let report = npm::install(
-            dir, &home, store, entries, note, &link_mode, opts.jobs, &allow, quiet,
+            dir, &home, store, entries, note, &link_mode, opts.jobs, &allow, undo, quiet,
         )?;
         if !quiet {
             report.print();
@@ -524,6 +539,7 @@ fn install(store: &store::Store, project: &Path, opts: &InstallOpts, quiet: bool
             opts.jobs,
             python,
             opts.compile,
+            undo,
             quiet,
         )?;
         if !quiet {
@@ -535,15 +551,27 @@ fn install(store: &store::Store, project: &Path, opts: &InstallOpts, quiet: bool
 }
 
 /// The files `add`, `remove` and `upgrade` change, saved so a failed or blocked change can be undone.
-struct Snapshot(Vec<(PathBuf, Option<Vec<u8>>)>);
+struct Snapshot(Vec<Saved>);
+
+struct Saved {
+    path: PathBuf,
+    /// Where it points, if it is a link.
+    link: Option<PathBuf>,
+    data: Option<Vec<u8>>,
+}
 
 impl Snapshot {
-    fn take(f: &Folders) -> Snapshot {
-        let mut paths = vec![
-            f.js.join("package.json"),
-            f.js.join("package-lock.json"),
-            f.root.join(lockfile::LOCK),
-        ];
+    fn take(f: &Folders) -> Result<Snapshot> {
+        let mut paths = vec![f.root.join(lockfile::LOCK)];
+        // npm keeps a yarn.lock or npm-shrinkwrap.json in step as well.
+        for name in [
+            "package.json",
+            "package-lock.json",
+            "npm-shrinkwrap.json",
+            "yarn.lock",
+        ] {
+            paths.push(f.js.join(name));
+        }
         for name in [
             "requirements.txt",
             "requirements.in",
@@ -552,79 +580,100 @@ impl Snapshot {
         ] {
             paths.push(f.py.join(name));
         }
+        // Which store packages the project uses, for gc. usdk never makes a link here, so one that
+        // came with the project goes away unread.
+        for folder in [&f.js, &f.py] {
+            let own = folder.join(".usdk");
+            util::drop_link(&own)?;
+            util::drop_link(&own.join("state.json"))?;
+            paths.push(own.join("state.json"));
+        }
         paths.sort();
         paths.dedup();
-        Snapshot(
-            paths
-                .into_iter()
-                .map(|p| {
-                    let data = fs::read(&p).ok();
-                    (p, data)
-                })
-                .collect(),
-        )
+        let save = |path: PathBuf| Saved {
+            link: fs::read_link(&path).ok(),
+            data: fs::read(&path).ok(),
+            path,
+        };
+        Ok(Snapshot(paths.into_iter().map(save).collect()))
     }
 
     fn restore(&self) -> Result<()> {
-        for (path, data) in &self.0 {
+        for Saved { path, link, data } in &self.0 {
+            if fs::read_link(path).ok() != *link {
+                // usdk.lock was a link: writing its old text here would copy a file from elsewhere.
+                util::remove_path(path)?;
+                if let Some(to) = link {
+                    std::os::unix::fs::symlink(to, path)?;
+                }
+            }
+            if fs::read(path).ok() == *data {
+                continue; // a write would make editors and dev servers reload it
+            }
             match data {
                 Some(bytes) => fs::write(path, bytes)?,
-                None => {
-                    let _ = fs::remove_file(path);
-                }
+                None => util::remove_path(path)?,
             }
         }
         Ok(())
     }
 }
 
-/// Change the manifests (npm resolves), then install; on failure or a security block, put the
-/// manifests back so the project is exactly as it was.
+/// Undo a change: the manifests and locks from the snapshot, the installed folders as they were.
+/// Nothing is reinstalled: that would need the security block switched off, and a project that was
+/// blocked may never have been installed.
+fn put_back(f: &Folders, snapshot: &Snapshot, undo: &util::Undo) -> Result<()> {
+    let files = snapshot.restore();
+    undo.restore().context("putting the installed files back")?;
+    for folder in [&f.js, &f.py] {
+        let _ = fs::remove_dir(folder.join(".usdk")); // empty, so this run made it
+    }
+    files
+}
+
+/// Change the manifests (npm resolves), then install. If that fails or is blocked, everything goes
+/// back the way it was. Only a blocked `remove` (`added` is None) keeps its change: a project with
+/// two blocked packages needs one step at a time, and each step alone is still blocked.
 fn edit_and_install(
     store: &store::Store,
     project: &Path,
     opts: &InstallOpts,
+    added: Option<&[String]>,
     quiet: bool,
     edit: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<Value> {
     let f = folders(project)?;
-    let snapshot = Snapshot::take(&f);
-    let had_modules = f.js.join("node_modules").exists();
-    let reached_install = std::cell::Cell::new(false);
+    let snapshot = Snapshot::take(&f)?;
+    let undo = util::Undo::default();
+    let before = npm::copies(&f.js);
     let result = (|| -> Result<Value> {
         edit(&f.js)?;
         relock_if_present(store, project, opts.python.as_deref())?;
-        reached_install.set(true);
-        install(store, project, opts, quiet)
+        let asked = added.map_or(fix::Asked::Nothing, |names| fix::Asked::Add(names, &before));
+        install(store, project, opts, Some(&undo), &asked, quiet)
     })();
+    let blocked = matches!(&result, Ok(out) if out["ok"] == Value::Bool(false));
+    if result.is_ok() && !blocked {
+        let _ = undo.discard(); // the next install clears what is left
+        return result;
+    }
+    if blocked && added.is_none() {
+        if !quiet {
+            eprintln!("usdk: package.json and the lock files keep the removal; the installed files stay as they are until an install goes through");
+        }
+        return result;
+    }
+    put_back(&f, &snapshot, &undo)?;
     match result {
-        Ok(out) if out["ok"] != Value::Bool(false) => Ok(out),
         Ok(mut out) => {
-            snapshot.restore()?;
             if !quiet {
                 eprintln!("usdk: nothing changed: package.json, package-lock.json and usdk.lock are back the way they were");
             }
             out["restored"] = json!(true);
             Ok(out)
         }
-        Err(error) => {
-            snapshot.restore()?;
-            let mut note = "nothing changed: the manifests and locks were put back";
-            if had_modules && reached_install.get() {
-                // The failed install may have got as far as replacing node_modules: rebuild it
-                // from the restored lock, so the installed files are back as well.
-                let mut back = opts.clone();
-                back.allow_vulnerable = true; // restoring the old state must not be blocked
-                let rebuilt = install(store, project, &back, true)
-                    .is_ok_and(|v| v["ok"] == Value::Bool(true));
-                note = if rebuilt {
-                    "nothing changed: the manifests and locks were put back and node_modules was reinstalled from them"
-                } else {
-                    "the manifests and locks were put back, but node_modules could not be reinstalled: run `usdk install`"
-                };
-            }
-            Err(error.context(note))
-        }
+        Err(error) => Err(error
+            .context("nothing changed: the manifests, locks and installed files were put back")),
     }
 }
 
@@ -646,6 +695,7 @@ fn direct_js(dir: &Path) -> Vec<String> {
         .iter()
         .filter_map(|k| manifest[*k].as_object())
         .flat_map(|m| m.keys().cloned())
+        .filter(|name| security::is_name(name))
         .collect();
     names.sort();
     names.dedup();
@@ -713,98 +763,198 @@ fn why_command(project: &Path, package: &str, quiet: bool) -> Result<Value> {
     Ok(json!({"ok": true, "package": package, "found": found}))
 }
 
-/// The version the project's lock pins right now.
-fn pinned_version(f: &Folders, ecosystem: &str, name: &str) -> Option<String> {
-    if ecosystem == "js" {
-        let lock: Value =
-            serde_json::from_slice(&fs::read(f.js.join("package-lock.json")).ok()?).ok()?;
-        return lock["packages"][format!("node_modules/{name}")]["version"]
-            .as_str()
-            .map(String::from);
+/// The versions of a package in the project's lock right now: the one the project lists, and all of
+/// them ("6.0.5, 7.0.6": a copy inside another package can differ).
+fn locked_versions(f: &Folders, ecosystem: &str, name: &str) -> (Option<String>, Option<String>) {
+    if ecosystem == "python" {
+        let found = why::python(&f.py, name).unwrap_or_default();
+        let version = found.into_iter().next().map(|w| w.version);
+        return (version.clone(), version);
     }
-    let want = name.to_ascii_lowercase().replace(['_', '.'], "-");
-    why::python(&f.py, &want)
-        .ok()?
-        .into_iter()
-        .next()
-        .map(|w| w.version)
+    let mut copies = npm::copies(&f.js);
+    copies.retain(|c| c.name == name || c.folder == name);
+    let listed = direct_js(&f.js).iter().any(|n| n == name);
+    let own = format!("node_modules/{name}");
+    let own = copies.iter().find(|c| listed && c.path == own);
+    let own = own.map(|c| c.version.clone());
+    let mut all: Vec<String> = copies.into_iter().map(|c| c.version).collect();
+    all.sort_by_key(|v| security::version_key(v));
+    all.dedup();
+    let all = (!all.is_empty()).then(|| all.join(", "));
+    (own.or_else(|| all.clone()), all)
 }
 
-fn npm_upgrade(dir: &Path, name: &str, version: Option<&str>) -> Result<()> {
-    let manifest: Value = serde_json::from_slice(&fs::read(dir.join("package.json"))?)?;
-    let dev = manifest["devDependencies"].get(name).is_some();
-    let current = manifest["dependencies"]
-        .get(name)
-        .or_else(|| manifest["devDependencies"].get(name));
-    let exact = current
-        .and_then(|v| v.as_str())
-        .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()));
-    let mut command = Command::new("npm");
-    command
-        .env("USDK_SHIM_BYPASS", "1")
-        .args([
-            "install",
-            "--package-lock-only",
-            "--ignore-scripts",
-            "--no-audit",
-            "--no-fund",
-            "--loglevel=error",
-        ])
-        .arg(format!("{name}@{}", version.unwrap_or("latest")));
-    if dev {
-        command.arg("--save-dev");
+/// A package to upgrade, and the version to go to if one was given.
+struct Target {
+    name: String,
+    version: Option<String>,
+}
+
+fn target(spec: &str) -> Target {
+    if let Some((name, version)) = spec.split_once("==") {
+        return Target {
+            name: name.to_string(),
+            version: Some(version.to_string()),
+        };
     }
-    if exact {
-        command.arg("--save-exact"); // keep the project's pinning style
+    let name = spec_name(spec);
+    let version = spec.get(name.len() + 1..).filter(|v| !v.is_empty());
+    Target {
+        version: version.map(String::from),
+        name,
     }
-    let status = command
+}
+
+/// Let npm change package.json and package-lock.json (`update`: only the lock); usdk installs.
+fn npm_lock(dir: &Path, args: &[&str], packages: &[String]) -> Result<()> {
+    // npm notes what is installed in this file, and updates it even when it only changes the lock.
+    // Nothing is installed yet, and may never be, so the note goes back.
+    let note = dir.join("node_modules/.package-lock.json");
+    let before = fs::read(&note).and_then(|text| Ok((text, fs::metadata(&note)?.modified()?)));
+    let status = Command::new("npm")
+        .env("USDK_SHIM_BYPASS", "1") // never route usdk's own npm calls back through the shim
+        .args(args)
+        .args(npm::LOCK_ONLY)
+        .arg("--") // names can come from a lock file: never read them as options
+        .args(packages)
         .current_dir(dir)
         .stdout(Stdio::null())
         .status()
-        .context("running npm")?;
-    if !status.success() {
-        bail!(
-            "npm could not resolve {name}@{}",
-            version.unwrap_or("latest")
-        );
+        .context("running npm (it resolves package versions for usdk)");
+    match before {
+        Ok((text, modified)) => {
+            fs::write(&note, text)?;
+            let file = fs::File::options().write(true).open(&note)?;
+            file.set_modified(modified)?; // npm trusts the note only if it is new enough
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let _ = fs::remove_file(&note);
+        }
+        Err(_) => {}
+    }
+    if !status?.success() {
+        bail!("npm {} failed for {}", args[0], packages.join(" "));
     }
     Ok(())
 }
 
-fn py_upgrade(dir: &Path, name: &str, version: Option<&str>, python: &str) -> Result<()> {
-    let spec = match version {
-        Some(v) => format!("{name}=={v}"),
-        None => name.to_string(),
+/// A package the project lists goes to the latest version, or the one given. One that only other
+/// packages bring in moves as far as they allow, and package.json stays as it is.
+fn npm_upgrade(dir: &Path, targets: &[Target]) -> Result<()> {
+    let manifest: Value = serde_json::from_slice(&fs::read(dir.join("package.json"))?)?;
+    let range_of = |name: &str| {
+        ["dependencies", "devDependencies", "optionalDependencies"]
+            .iter()
+            .find_map(|kind| manifest[*kind][name].as_str())
     };
-    let mut command = Command::new("uv");
-    if dir.join("requirements.in").exists() {
-        command.args([
-            "pip",
-            "compile",
-            "requirements.in",
-            "-o",
-            "requirements.txt",
-            "--generate-hashes",
-            "--quiet",
-            "--python",
-            python,
-        ]);
-        command.args(["--upgrade-package", &spec]);
-    } else if dir.join("uv.lock").exists() {
-        command.args(["lock", "--quiet", "--upgrade-package", &spec]);
-    } else {
+    let copies = npm::copies(dir);
+    let mut inner: Vec<String> = Vec::new();
+    // Packages such as react and react-dom only fit as a pair, so npm gets them in one call. Exact
+    // pins ("1.2.3") need their own, to stay exact.
+    let (mut ranges, mut pins) = (Vec::new(), Vec::new());
+    for t in targets {
+        let named = copies
+            .iter()
+            .filter(|c| c.name == t.name || c.folder == t.name);
+        let folders: Vec<String> = named.map(|c| c.folder.clone()).collect();
+        let Some(range) = range_of(&t.name) else {
+            if t.version.is_some() {
+                bail!(
+                    "{0} isn't in package.json: other packages bring it in and decide its version. \
+                     `usdk upgrade {0}` moves it as far as they allow",
+                    t.name
+                );
+            }
+            inner.extend(folders);
+            continue;
+        };
+        if folders.len() > 1 {
+            inner.extend(folders); // the copies inside other packages too
+        }
+        let version = t.version.as_deref().unwrap_or("latest");
+        // "react-17": "npm:react@17" stays an alias: the registry's own react-17 is someone else's.
+        let (spec, range) = match range.strip_prefix("npm:") {
+            Some(real) => {
+                let name = spec_name(real);
+                let range = real.get(name.len() + 1..).unwrap_or("");
+                (format!("{}@npm:{name}@{version}", t.name), range)
+            }
+            None => (format!("{}@{version}", t.name), range),
+        };
+        if range.contains([':', '/']) {
+            bail!(
+                "{} comes from {range}, not from the npm registry: change it in package.json",
+                t.name
+            );
+        }
+        let pinned = range.starts_with(|c: char| c.is_ascii_digit());
+        if pinned { &mut pins } else { &mut ranges }.push(spec);
+    }
+    inner.sort();
+    inner.dedup();
+    if let Some(odd) = inner.iter().find(|name| !fix::plain_name(name)) {
+        bail!("{odd:?} in package-lock.json isn't a normal package name");
+    }
+    if !inner.is_empty() {
+        npm_lock(dir, &["update", "--no-save"], &inner)?;
+    }
+    if !ranges.is_empty() {
+        npm_lock(dir, &["install", "--save"], &ranges)?;
+    }
+    if !pins.is_empty() {
+        npm_lock(dir, &["install", "--save", "--save-exact"], &pins)?;
+    }
+    Ok(())
+}
+
+fn py_upgrade(dir: &Path, targets: &[Target], python: &str) -> Result<()> {
+    let compiled = dir.join("requirements.in").exists();
+    if !compiled && !dir.join("uv.lock").exists() {
         bail!(
             "upgrading a Python package needs requirements.in (compiled with uv) or uv.lock in {}",
             dir.display()
         );
     }
-    let status = command
-        .current_dir(dir)
-        .stdout(Stdio::null())
-        .status()
-        .context("running uv (it resolves Python versions for usdk)")?;
-    if !status.success() {
-        bail!("uv could not resolve {spec}");
+    let mut specs = Vec::new();
+    for t in targets {
+        specs.push("--upgrade-package".to_string());
+        specs.push(match &t.version {
+            Some(v) => format!("{}=={v}", t.name),
+            None => t.name.clone(),
+        });
+    }
+    let date = uv::unseen_date();
+    let (trial, change): (&[&str], &[&str]) = if compiled {
+        (
+            &["pip", "compile", "requirements.in"],
+            &[
+                "pip",
+                "compile",
+                "requirements.in",
+                "-o",
+                "requirements.txt",
+                "--generate-hashes",
+            ],
+        )
+    } else {
+        (&["lock", "--dry-run", "--exclude-newer", &date], &["lock"])
+    };
+    let uv = uv::Uv::new(python)?;
+    let run = |command: &mut Command| command.status().context("running uv");
+    // The upgrade has to let uv start a program (Python). A trial that can't, and that changes
+    // nothing, shows first that uv needs no code of the project.
+    if !run(&mut uv.read(dir, trial))?.success() {
+        bail!(
+            "uv could not resolve this project. {}. If this project needs that and you trust it, run \
+             `uv {} {}` yourself, in {}, then `usdk install`",
+            uv::RULE,
+            change.join(" "),
+            specs.join(" "),
+            dir.display()
+        );
+    }
+    if !run(uv.upgrade(dir, change).args(&specs))?.success() {
+        bail!("uv could not do {}", specs.join(" "));
     }
     Ok(())
 }
@@ -838,68 +988,104 @@ fn run_test(f: &Folders, command: &str) -> Result<(bool, String)> {
     Ok((out.status.success(), tail.trim().to_string()))
 }
 
+/// Which ecosystem all of these packages are from: the one given, else wherever the project has them.
+fn ecosystem_of(f: &Folders, targets: &[Target], given: Option<&str>) -> Result<&'static str> {
+    let listed = direct_js(&f.js);
+    let has = |eco: &str, t: &Target| {
+        locked_versions(f, eco, &t.name).1.is_some() || (eco == "js" && listed.contains(&t.name))
+    };
+    let choices: &[&'static str] = match given {
+        Some("js") => &["js"],
+        Some(_) => &["python"],
+        None => &["js", "python"],
+    };
+    if let Some(eco) = choices
+        .iter()
+        .find(|eco| targets.iter().all(|t| has(eco, t)))
+    {
+        return Ok(eco);
+    }
+    if let Some(t) = targets
+        .iter()
+        .find(|t| !choices.iter().any(|eco| has(eco, t)))
+    {
+        let place = given.map_or(String::new(), |eco| format!(" ({eco})"));
+        if let Some(tool) = npm::other_tool(&f.js).filter(|_| choices.contains(&"js")) {
+            bail!(
+                "{} isn't listed by this project{place}, and usdk can't change {tool}'s lock file: \
+                 update it with {tool}",
+                t.name
+            );
+        }
+        bail!(
+            "{} isn't in this project{place}; use `usdk add` for new packages",
+            t.name
+        );
+    }
+    bail!("some of these are JavaScript packages and some are Python: run one `usdk upgrade` for each")
+}
+
 fn upgrade(
     store: &store::Store,
     project: &Path,
-    spec: &str,
+    specs: &[String],
     test: Option<&str>,
     ecosystem: Option<&str>,
     opts: &InstallOpts,
     quiet: bool,
 ) -> Result<Value> {
     let f = folders(project)?;
-    let (name, version) = match spec.split_once("==") {
-        Some((n, v)) => (n.to_string(), Some(v.to_string())),
-        None => {
-            let name = spec_name(spec);
-            let version = spec
-                .get(name.len() + 1..)
-                .filter(|v| !v.is_empty())
-                .map(String::from);
-            (name, version)
-        }
+    let targets: Vec<Target> = specs.iter().map(|spec| target(spec)).collect();
+    let eco = ecosystem_of(&f, &targets, ecosystem)?;
+    let versions = || -> Vec<(Option<String>, Option<String>)> {
+        targets
+            .iter()
+            .map(|t| locked_versions(&f, eco, &t.name))
+            .collect()
     };
-    let eco = match ecosystem {
-        Some(e) => e.to_string(),
-        None if direct_js(&f.js).contains(&name) || pinned_version(&f, "js", &name).is_some() => {
-            "js".into()
-        }
-        None if pinned_version(&f, "python", &name).is_some() => "python".into(),
-        None => bail!("{name} isn't in this project; use `usdk add` for new packages"),
-    };
-    let from = pinned_version(&f, &eco, &name);
+    let before = versions();
     let mut opts = opts.clone();
-    opts.only = Some(eco.clone());
+    opts.only = Some(eco.into());
     let python = python_for(&f, opts.python.as_deref());
-    let snapshot = Snapshot::take(&f);
-    let mut out = json!({"package": name, "ecosystem": eco, "from": from, "test": Value::Null, "rolled_back": false});
-    // Put manifests, locks and installed files back exactly as they were.
+    let snapshot = Snapshot::take(&f)?;
+    let undo = util::Undo::default();
+    let mut out = json!({"ecosystem": eco, "test": Value::Null, "rolled_back": false});
     let roll_back = |out: &mut Value, reason: &str| -> Result<()> {
-        snapshot.restore()?;
-        let mut back = opts.clone();
-        back.allow_vulnerable = true; // restoring the old state must not be blocked
-        let reinstalled = install(store, project, &back, true)
-            .map(|v| v["ok"] == Value::Bool(true))
-            .unwrap_or(false);
+        put_back(&f, &snapshot, &undo)?;
         out["ok"] = json!(false);
         out["rolled_back"] = json!(true);
-        out["reinstalled"] = json!(reinstalled);
         out["reason"] = json!(reason);
         if !quiet {
-            let was = from.clone().unwrap_or_else(|| "?".into());
-            println!("usdk: {reason}; rolled back {name} to {was} (manifests, locks and installed files)");
+            println!("usdk: {reason}; rolled back: manifests, locks and installed files are as they were");
         }
         Ok(())
     };
     let step = (|| -> Result<Value> {
         if eco == "js" {
-            npm_upgrade(&f.js, &name, version.as_deref())?;
+            npm_upgrade(&f.js, &targets)?;
         } else {
-            py_upgrade(&f.py, &name, version.as_deref(), &python)?;
+            py_upgrade(&f.py, &targets, &python)?;
         }
         relock_if_present(store, project, opts.python.as_deref())?;
-        install(store, project, &opts, quiet)
+        let asked = fix::Asked::Upgrade(specs);
+        install(store, project, &opts, Some(&undo), &asked, quiet)
     })();
+    let mut moves = Vec::new();
+    for (t, (before, after)) in targets.iter().zip(before.into_iter().zip(versions())) {
+        // If the listed one stays, a copy inside another package may have moved.
+        let (from, to) = if before.0 == after.0 {
+            (before.1, after.1)
+        } else {
+            (before.0, after.0)
+        };
+        moves.push(json!({"package": t.name, "from": from, "to": to}));
+    }
+    if let [only] = moves.as_slice() {
+        for key in ["package", "from", "to"] {
+            out[key] = only[key].clone();
+        }
+    }
+    out["packages"] = json!(moves);
     let installed = match step {
         Ok(v) => v,
         Err(error) => {
@@ -909,37 +1095,37 @@ fn upgrade(
     };
     out["install"] = installed.clone();
     if installed["ok"] == Value::Bool(false) {
-        roll_back(&mut out, "the security policy blocked the new version")?;
+        out["error"] = installed["error"].clone();
+        out["fix"] = installed["fix"].clone();
+        roll_back(&mut out, "the install is blocked")?;
         return Ok(out);
     }
-    let to = pinned_version(&f, &eco, &name);
-    out["to"] = json!(to);
     if let Some(command) = test {
         if !quiet {
-            println!(
-                "usdk: testing {name} {} with: {command}",
-                to.clone().unwrap_or_default()
-            );
+            println!("usdk: testing with: {command}");
         }
-        let (passed, tail) = run_test(&f, command)?;
+        let (passed, tail) =
+            run_test(&f, command).unwrap_or_else(|error| (false, format!("{error:#}")));
         out["test"] = json!({"command": command, "passed": passed, "output_tail": tail});
         if !passed {
             roll_back(&mut out, "the tests failed")?;
             return Ok(out);
         }
     }
+    let _ = undo.discard(); // the next install clears what is left
     out["ok"] = json!(true);
     if !quiet {
-        let was = from.unwrap_or_else(|| "?".into());
-        let tested = if test.is_some() {
-            " and the tests pass"
-        } else {
-            ""
-        };
-        println!(
-            "usdk: upgraded {name} {was} -> {}{tested}",
-            to.unwrap_or_else(|| "?".into())
-        );
+        for m in &moves {
+            let [name, from, to] = ["package", "from", "to"].map(|k| m[k].as_str().unwrap_or("?"));
+            if from == to {
+                println!("usdk: {name} stays at {to}: nothing newer fits");
+            } else {
+                println!("usdk: upgraded {name} {from} -> {to}");
+            }
+        }
+        if test.is_some() {
+            println!("usdk: the tests pass");
+        }
     }
     Ok(out)
 }
@@ -950,9 +1136,10 @@ fn audit(store: &store::Store, project: &Path, python: Option<&str>, quiet: bool
     let policy = security::Policy::from_config(&f.config.security)?;
     let vulns = security::check_vulnerabilities(
         store,
-        &security::queries(plan.js_entries(), plan.py_packages()),
+        &security::queries(plan.js_entries(), plan.py_packages())?,
         &policy,
     );
+    let advice = fix::advice(project, &f.js, &f.py, None, &vulns, &fix::Asked::Nothing);
     let provenance = security::check_provenance(store, plan.js_entries(), plan.py_packages());
     let mut names = Vec::new();
     if plan.js.is_some() {
@@ -964,6 +1151,11 @@ fn audit(store: &store::Store, project: &Path, python: Option<&str>, quiet: bool
     if !quiet {
         println!("usdk audit | {}", f.root.display());
         vulns.print();
+        if vulns.blocked > 0 {
+            for line in advice.lines() {
+                println!("  fix     {line}");
+            }
+        }
         provenance.print();
         if names.is_empty() {
             println!("  names   no look-alike, brand-new or missing direct dependencies");
@@ -976,6 +1168,7 @@ fn audit(store: &store::Store, project: &Path, python: Option<&str>, quiet: bool
         "ok": vulns.blocked == 0,
         "project": f.root.to_string_lossy(),
         "vulnerabilities": vulns,
+        "fix": advice.fixes,
         "provenance": provenance,
         "names": names,
     }))
@@ -1070,6 +1263,7 @@ fn export(project: &Path, quiet: bool) -> Result<Value> {
             }
             text.push('\n');
         }
+        util::drop_link(&target)?;
         fs::write(&target, text)?;
         written.push(target.to_string_lossy().to_string());
     }
@@ -1102,32 +1296,4 @@ fn shim_command(action: &ShimAction, dir: PathBuf, quiet: bool) -> Result<Value>
         }
     }
     Ok(json!({"ok": true, "action": verb, "shims": names, "dir": dir.to_string_lossy()}))
-}
-
-/// add/remove: npm resolves the versions and updates package.json and package-lock.json
-/// (decided in docs/spec.md); usdk then installs from the store.
-fn npm_edit(project: &Path, verb: &str, packages: &[String], dev: bool) -> Result<()> {
-    let mut command = Command::new("npm");
-    command.env("USDK_SHIM_BYPASS", "1"); // never route usdk's own npm calls back through the shim
-    command.args([
-        verb,
-        "--package-lock-only",
-        "--ignore-scripts",
-        "--no-audit",
-        "--no-fund",
-        "--loglevel=error",
-    ]);
-    if dev {
-        command.arg("--save-dev");
-    }
-    let status = command
-        .args(packages)
-        .current_dir(project)
-        .stdout(Stdio::null())
-        .status()
-        .context("running npm (it resolves package versions for usdk)")?;
-    if !status.success() {
-        bail!("npm {verb} failed");
-    }
-    Ok(())
 }

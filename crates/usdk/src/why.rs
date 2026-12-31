@@ -9,6 +9,8 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::security::{is_name, is_version};
+
 #[derive(Serialize)]
 pub struct Why {
     pub ecosystem: String,
@@ -68,6 +70,19 @@ fn normalize(name: &str) -> String {
     name.to_ascii_lowercase().replace(['_', '.'], "-")
 }
 
+/// "name@version", unless the lock file put something else there: see `security::is_name`.
+fn label_of(name: &str, between: &str, version: &str) -> String {
+    if is_name(name) && is_version(version) {
+        format!("{name}{between}{version}")
+    } else {
+        "(a name or version that no registry allows)".into()
+    }
+}
+
+fn shown_version(version: Option<&str>) -> String {
+    version.filter(|v| is_version(v)).unwrap_or("?").into()
+}
+
 fn npm_name(path: &str, entry: &Value) -> String {
     entry["name"]
         .as_str()
@@ -90,6 +105,7 @@ pub fn npm(dir: &Path, package: &str) -> Result<Vec<Why>> {
     let root = packages
         .get("")
         .and_then(|r| r["name"].as_str())
+        .filter(|name| is_name(name))
         .unwrap_or("(project)")
         .to_string();
     let label = |path: &str| -> String {
@@ -97,11 +113,8 @@ pub fn npm(dir: &Path, package: &str) -> Result<Vec<Why>> {
             return root.clone();
         }
         let entry = &packages[path];
-        format!(
-            "{}@{}",
-            npm_name(path, entry),
-            entry["version"].as_str().unwrap_or("?")
-        )
+        let version = entry["version"].as_str().unwrap_or("?");
+        label_of(&npm_name(path, entry), "@", version)
     };
     // Node looks in the nearest node_modules first, then in each parent's.
     let resolve = |from: &str, dep: &str| -> Option<String> {
@@ -179,8 +192,11 @@ pub fn npm(dir: &Path, package: &str) -> Result<Vec<Why>> {
         out.push(Why {
             ecosystem: "npm".into(),
             name: package.into(),
-            version: entry["version"].as_str().unwrap_or("?").into(),
-            location: path.clone(),
+            version: shown_version(entry["version"].as_str()),
+            location: Some(path)
+                .filter(|p| is_name(p))
+                .cloned()
+                .unwrap_or_default(),
             direct: parents.iter().any(|p| p.is_empty()),
             dev_only: entry["dev"] == Value::Bool(true),
             chain,
@@ -307,10 +323,8 @@ pub fn python(dir: &Path, package: &str) -> Result<Vec<Why>> {
         if name == root {
             root.clone()
         } else {
-            format!(
-                "{name}=={}",
-                versions.get(name).map(String::as_str).unwrap_or("?")
-            )
+            let version = versions.get(name).map_or("?", String::as_str);
+            label_of(name, "==", version)
         }
     };
     let mut chain = Vec::new();
@@ -334,7 +348,7 @@ pub fn python(dir: &Path, package: &str) -> Result<Vec<Why>> {
     Ok(vec![Why {
         ecosystem: "PyPI".into(),
         name: want,
-        version,
+        version: shown_version(Some(&version)),
         location: String::new(),
         direct: direct_by.contains(&root),
         dev_only: false,

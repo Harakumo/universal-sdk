@@ -22,7 +22,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
 use crate::link::{self, Method};
-use crate::util::{hex, is_safe_rel, remove_path};
+use crate::util::{self, hex, is_safe_rel, remove_path};
 
 pub const KINDS: [&str; 2] = ["npm", "pypi"];
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -301,7 +301,7 @@ impl Store {
     /// Record which packages a project uses, so gc knows what is still needed.
     pub fn register_project(&self, project: &Path, kind: &str, keys: &[String]) -> Result<()> {
         let store = self.root.to_string_lossy().to_string();
-        let state_path = project.join(".usdk").join("state.json");
+        let state_path = util::own_path(project, "state.json")?;
         let mut state: Value = fs::read(&state_path)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -310,7 +310,6 @@ impl Store {
             state = json!({"store": store, "packages": {}});
         }
         state["packages"][kind] = json!(keys);
-        fs::create_dir_all(project.join(".usdk"))?;
         fs::write(&state_path, serde_json::to_vec_pretty(&state)?)?;
         let mut projects = self.projects();
         let now = SystemTime::now()
