@@ -11,7 +11,7 @@ usdk builds on the existing tools instead of replacing them. Dependencies stay i
 `pyproject.toml`, packages come straight from the npm registry and PyPI, and `node_modules` and
 `.venv` keep their usual layout, so bundlers, editors and test runners work unchanged.
 
-**Status: early (version 0.2.0), macOS only.** usdk installs and runs real Next.js, Expo, Vite and
+**Status: early (version 0.2.1), macOS only.** usdk installs and runs real Next.js, Expo, Vite and
 FastAPI + PyTorch projects, and its riskiest code has had one focused review, not an independent
 audit. Read [Known limits](#known-limits) before you rely on it.
 

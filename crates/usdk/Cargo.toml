@@ -1,6 +1,6 @@
 [package]
 name = "usdk"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Universal SDK: one content-addressed package store per machine, linked into projects instead of copied"
@@ -21,5 +21,5 @@ sha1 = "0.10"
 sha2 = "0.10"
 tar = "0.4"
 ureq = "2"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 toml = "0.8"

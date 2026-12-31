@@ -469,9 +469,13 @@ fn ingest(store: &Store, net: &Net, sha: &str, filename: &str, url: &str) -> Res
         if entry.is_dir() {
             continue;
         }
-        let Some(rel) = safe_rel(entry.name(), 0) else {
+        let name = entry
+            .name()
+            .with_context(|| format!("reading a file name in {filename}"))?;
+        let Some(rel) = safe_rel(&name, 0) else {
             continue;
         };
+        drop(name);
         let executable = entry.unix_mode().map(|m| m & 0o111 != 0).unwrap_or(false);
         let mut data = Vec::with_capacity((entry.size() as usize).min(1 << 24));
         entry.read_to_end(&mut data)?;
