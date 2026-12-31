@@ -1,0 +1,9 @@
+{
+  "name": "bad-app",
+  "private": true,
+  "description": "Phase 4 gate fixture: pins package versions with known advisories. usdk must refuse to install it.",
+  "dependencies": {
+    "minimist": "1.2.5",
+    "lodash": "4.17.15"
+  }
+}

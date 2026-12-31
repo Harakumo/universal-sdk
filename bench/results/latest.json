@@ -1,0 +1,496 @@
+{
+  "date": "2026-11-25 08:53",
+  "rounds": 3,
+  "environment": {
+    "macOS": "26.5.1",
+    "cpu": "Apple M3 Max",
+    "node": "v22.17.0",
+    "npm": "11.17.0",
+    "pnpm": "9.8.0",
+    "uv": "uv 0.11.8 (Homebrew 2026-04-27 aarch64-apple-darwin)",
+    "python": "Python 3.13.12",
+    "pip": "26.0",
+    "usdk": "0.1.0"
+  },
+  "setups": [
+    {
+      "setup": "npm-pip",
+      "projects": [
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.66,
+            "python": 5.56
+          },
+          "error": null,
+          "disk_added": 154775552,
+          "du": {
+            "node_modules": 40730624,
+            ".venv": 83034112
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.18
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 0.84
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.38
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 0.9
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 0.77
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.66,
+              "python": 5.62
+            },
+            {
+              "js": 0.72,
+              "python": 5.5
+            },
+            {
+              "js": 0.66,
+              "python": 5.56
+            }
+          ]
+        },
+        {
+          "project": "project-b",
+          "seconds": {
+            "js": 1.07,
+            "python": 7.77
+          },
+          "error": null,
+          "disk_added": 259174400,
+          "du": {
+            "node_modules": 68485120,
+            ".venv": 169684992
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.63
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 0.78
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.37
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 6.66
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 0.81
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.91,
+              "python": 7.77
+            },
+            {
+              "js": 1.29,
+              "python": 7.68
+            },
+            {
+              "js": 1.07,
+              "python": 7.95
+            }
+          ]
+        },
+        {
+          "project": "project-a-copy",
+          "seconds": {
+            "js": 0.4,
+            "python": 4.36
+          },
+          "error": null,
+          "disk_added": 126459904,
+          "du": {
+            "node_modules": 40730624,
+            ".venv": 83038208
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.19
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 0.78
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.34
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 0.89
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 0.76
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.4,
+              "python": 4.36
+            },
+            {
+              "js": 0.35,
+              "python": 4.3
+            },
+            {
+              "js": 0.4,
+              "python": 4.4
+            }
+          ]
+        }
+      ],
+      "disk_total": 540409856,
+      "du_total": 528277504,
+      "caches_du": {
+        "npm": 15757312,
+        "pip": 26066944
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 3
+    },
+    {
+      "setup": "pnpm-uv",
+      "projects": [
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.83,
+            "python": 0.74
+          },
+          "error": null,
+          "disk_added": 101818368,
+          "du": {
+            "node_modules": 40767488,
+            ".venv": 43319296
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.19
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.0
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.38
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 1.44
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.2
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 1.0,
+              "python": 0.84
+            },
+            {
+              "js": 0.83,
+              "python": 0.74
+            },
+            {
+              "js": 0.83,
+              "python": 0.74
+            }
+          ]
+        },
+        {
+          "project": "project-b",
+          "seconds": {
+            "js": 1.6,
+            "python": 0.7
+          },
+          "error": null,
+          "disk_added": 82075648,
+          "du": {
+            "node_modules": 68521984,
+            ".venv": 93216768
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.68
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.0
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.37
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 8.28
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.75
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 1.6,
+              "python": 0.77
+            },
+            {
+              "js": 1.6,
+              "python": 0.65
+            },
+            {
+              "js": 1.55,
+              "python": 0.7
+            }
+          ]
+        },
+        {
+          "project": "project-a-copy",
+          "seconds": {
+            "js": 0.35,
+            "python": 0.17
+          },
+          "error": null,
+          "disk_added": 1560576,
+          "du": {
+            "node_modules": 40767488,
+            ".venv": 43364352
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.24
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 0.99
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.34
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 1.49
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.17
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.35,
+              "python": 0.17
+            },
+            {
+              "js": 0.35,
+              "python": 0.17
+            },
+            {
+              "js": 0.34,
+              "python": 0.17
+            }
+          ]
+        }
+      ],
+      "disk_total": 185454592,
+      "du_total": 502919168,
+      "caches_du": {
+        "pnpm-store": 62406656,
+        "uv": 109228032
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 3
+    },
+    {
+      "setup": "usdk",
+      "projects": [
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.83,
+            "python": 1.05
+          },
+          "error": null,
+          "disk_added": 90406912,
+          "du": {
+            "node_modules": 43933696,
+            ".venv": 43286528
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.18
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.0
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.36
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 1.48
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.2
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.83,
+              "python": 1.14
+            },
+            {
+              "js": 0.67,
+              "python": 1.0
+            },
+            {
+              "js": 1.05,
+              "python": 1.05
+            }
+          ]
+        },
+        {
+          "project": "project-b",
+          "seconds": {
+            "js": 1.55,
+            "python": 1.37
+          },
+          "error": null,
+          "disk_added": 78540800,
+          "du": {
+            "node_modules": 71688192,
+            ".venv": 93143040
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.67
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.0
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.34
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 8.21
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.43
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 1.54,
+              "python": 1.53
+            },
+            {
+              "js": 1.66,
+              "python": 1.37
+            },
+            {
+              "js": 1.55,
+              "python": 1.32
+            }
+          ]
+        },
+        {
+          "project": "project-a-copy",
+          "seconds": {
+            "js": 0.19,
+            "python": 0.4
+          },
+          "error": null,
+          "disk_added": 1437696,
+          "du": {
+            "node_modules": 43933696,
+            ".venv": 43286528
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.19
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 0.95
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.35
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 1.39
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.2
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.18,
+              "python": 0.4
+            },
+            {
+              "js": 0.19,
+              "python": 0.4
+            },
+            {
+              "js": 0.19,
+              "python": 0.39
+            }
+          ]
+        }
+      ],
+      "disk_total": 170385408,
+      "du_total": 498819072,
+      "caches_du": {
+        "usdk-store": 157736960
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 3
+    }
+  ]
+}

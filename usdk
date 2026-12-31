@@ -1,0 +1,4 @@
+#!/bin/sh
+# Run the usdk prototype from this checkout, e.g.:  ./usdk install test-projects/project-a
+here=$(cd "$(dirname "$0")" && pwd)
+PYTHONPATH="$here/prototype${PYTHONPATH:+:$PYTHONPATH}" exec "${USDK_RUNTIME_PYTHON:-python3}" -m usdk "$@"

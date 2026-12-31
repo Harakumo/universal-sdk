@@ -1,0 +1,8 @@
+{
+  "checks": [
+    {"name": "Next.js production build", "dir": "web", "run": ["./node_modules/.bin/next", "build"], "timeout": 300},
+    {"name": "Python tests", "dir": "api", "run": [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"], "needs": "python"},
+    {"name": "API server", "dir": "api", "serve": [".venv/bin/uvicorn", "app:app", "--host", "127.0.0.1", "--port", "{port}"],
+     "get": [["/health", "\"ok\""]], "needs": "python"}
+  ]
+}

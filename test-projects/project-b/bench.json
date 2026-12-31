@@ -1,0 +1,73 @@
+{
+  "checks": [
+    {
+      "name": "JS unit tests",
+      "run": [
+        "npm",
+        "test",
+        "--silent"
+      ]
+    },
+    {
+      "name": "JS production build",
+      "run": [
+        "npm",
+        "run",
+        "build",
+        "--silent"
+      ]
+    },
+    {
+      "name": "Vite dev server",
+      "serve": [
+        "./node_modules/.bin/vite",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "{port}",
+        "--strictPort"
+      ],
+      "get": [
+        [
+          "/",
+          "id=\"root\""
+        ],
+        [
+          "/src/main.jsx",
+          "App.jsx"
+        ]
+      ]
+    },
+    {
+      "name": "Python tests",
+      "run": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "api"
+      ],
+      "needs": "python"
+    },
+    {
+      "name": "API server",
+      "serve": [
+        ".venv/bin/uvicorn",
+        "api.app:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "{port}"
+      ],
+      "get": [
+        [
+          "/health",
+          "\"ok\""
+        ]
+      ],
+      "needs": "python"
+    }
+  ]
+}

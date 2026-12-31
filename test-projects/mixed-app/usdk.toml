@@ -1,0 +1,6 @@
+# usdk.toml: one repo, two ecosystems. `usdk lock` pins both into usdk.lock;
+# `usdk install` installs both from it.
+[project]
+js = "web"        # Next.js site (package.json, package-lock.json)
+python = "api"    # FastAPI service (requirements.txt)
+python-version = "3.13"

@@ -1,0 +1,5 @@
+{
+  "checks": [
+    {"name": "Expo iOS bundle (Metro)", "run": ["./node_modules/.bin/expo", "export", "--platform", "ios", "--output-dir", "dist"], "timeout": 300}
+  ]
+}

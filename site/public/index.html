@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Universal SDK: one package store for JavaScript and Python</title>
+<meta name="description" content="Universal SDK stores every JavaScript and Python package once per machine and links it into your projects, checks for malware and known vulnerabilities before anything downloads, and gives AI agents a safe way to manage dependencies.">
+<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta property="og:title" content="Universal SDK: every package stored once, linked into every project">
+<meta property="og:description" content="One content-addressed store for JavaScript and Python, security checks before download, and an MCP server for AI agents. Open source.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2322c55e'/%3E%3Cpath d='M10 9v8a6 6 0 0 0 12 0V9' stroke='%2304130a' stroke-width='3.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+  // Apply the saved theme before the page paints (no flash).
+  (function () {
+    try {
+      var t = localStorage.getItem("usdk-theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f8fafc;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --faint: #64748b;
+    --accent: #15803d;
+    --accent-strong: #166534;
+    --accent-bg: #dcfce7;
+    --link: #0369a1;
+    --blue: #0284c7;
+    --amber: #b45309;
+    --amber-bg: #fef3c7;
+    --red: #b91c1c;
+    --bar-npm: #94a3b8;
+    --bar-pnpm: #60a5fa;
+    --bar-usdk: #16a34a;
+    --grid: rgba(15, 23, 42, 0.05);
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+    --term-bg: #0b1120;
+    --term-border: #1e293b;
+    --term-text: #e2e8f0;
+    --term-muted: #94a3b8;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "IBM Plex Sans", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1120; --bg-soft: #0f172a; --surface: #111a2e; --border: #1e293b; --border-strong: #334155;
+      --text: #e2e8f0; --muted: #a3b1c6; --faint: #8193ab; --accent: #22c55e; --accent-strong: #4ade80;
+      --accent-bg: rgba(34, 197, 94, 0.12); --link: #38bdf8; --blue: #38bdf8; --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.12); --red: #f87171; --bar-npm: #64748b; --bar-pnpm: #60a5fa;
+      --bar-usdk: #22c55e; --grid: rgba(148, 163, 184, 0.07); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1120; --bg-soft: #0f172a; --surface: #111a2e; --border: #1e293b; --border-strong: #334155;
+    --text: #e2e8f0; --muted: #a3b1c6; --faint: #8193ab; --accent: #22c55e; --accent-strong: #4ade80;
+    --accent-bg: rgba(34, 197, 94, 0.12); --link: #38bdf8; --blue: #38bdf8; --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.12); --red: #f87171; --bar-npm: #64748b; --bar-pnpm: #60a5fa;
+    --bar-usdk: #22c55e; --grid: rgba(148, 163, 184, 0.07); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+  code, kbd, pre { font-family: var(--mono); font-size: 0.9em; }
+  p code, li code, td code, summary code { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 5px; padding: 0.05em 0.35em; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .icon { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 12px; border-radius: 8px; z-index: 50; }
+  .skip:focus { left: 8px; }
+
+  /* Navigation */
+  .nav { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); border-bottom: 1px solid var(--border); }
+  .nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+  .brand svg { width: 28px; height: 28px; }
+  .brand span { white-space: nowrap; }
+  .nav ul { display: flex; gap: 4px; list-style: none; margin: 0 0 0 auto; padding: 0; }
+  .nav ul a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 14.5px; font-weight: 500; transition: color .2s, background-color .2s; }
+  .nav ul a:hover { color: var(--text); background: var(--bg-soft); }
+  .theme { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: color .2s, border-color .2s; }
+  .theme:hover { color: var(--text); border-color: var(--border-strong); }
+  .theme .sun { display: none; }
+  :root[data-theme="dark"] .theme .sun { display: block; }
+  :root[data-theme="dark"] .theme .moon { display: none; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme .sun { display: block; } :root:not([data-theme="light"]) .theme .moon { display: none; } }
+  @media (max-width: 1000px) { .nav ul { display: none; } .nav .theme { margin-left: auto; } }
+
+  /* Sections */
+  section { padding: 96px 0; border-bottom: 1px solid var(--border); }
+  section.alt { background: var(--bg-soft); }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 13px/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+  h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
+  h2 { font-size: clamp(28px, 4vw, 40px); max-width: 22ch; }
+  h3 { font-size: 18px; letter-spacing: -0.01em; }
+  .intro { color: var(--muted); font-size: 18px; max-width: 68ch; margin: 16px 0 0; }
+  .head { margin-bottom: 48px; }
+
+  /* Hero */
+  .hero { padding: 88px 0 72px; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 40px 40px; background-position: center top; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  @media (max-width: 980px) { .hero-grid { grid-template-columns: 1fr; gap: 40px; } }
+  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13.5px; font-weight: 500; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
+  .hero h1 { font-size: clamp(38px, 6vw, 60px); margin: 22px 0 20px; letter-spacing: -0.035em; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .lead { font-size: 19px; color: var(--muted); max-width: 56ch; margin: 0; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 10px; font-weight: 600; font-size: 15.5px; text-decoration: none; cursor: pointer; transition: background-color .2s, border-color .2s, color .2s; border: 1px solid transparent; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  :root[data-theme="dark"] .btn-primary { color: #04130a; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn-primary { color: #04130a; } }
+  .btn-primary:hover { background: var(--accent-strong); text-decoration: none; }
+  .btn-ghost { border-color: var(--border-strong); color: var(--text); background: var(--surface); }
+  .btn-ghost:hover { border-color: var(--faint); text-decoration: none; }
+
+  .hero-grid > * { min-width: 0; }
+  .get { margin-top: 24px; max-width: 600px; }
+  .get code { display: block; overflow-x: auto; white-space: nowrap; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 13px; }
+  .get p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+
+  /* Terminal */
+  .term { background: var(--term-bg); border: 1px solid var(--term-border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; color: var(--term-text); }
+  .term-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--term-border); }
+  .term-bar i { width: 11px; height: 11px; border-radius: 50%; background: #334155; display: block; }
+  .term-bar span { margin-left: 8px; font: 12.5px var(--mono); color: var(--term-muted); }
+  .term pre { margin: 0; padding: 18px 20px 22px; font-size: 13px; line-height: 1.7; overflow-x: auto; white-space: pre; }
+  .t-p { color: #22c55e; } .t-c { color: #f8fafc; font-weight: 600; } .t-m { color: #94a3b8; } .t-g { color: #4ade80; } .t-b { color: #7dd3fc; } .t-r { color: #f87171; font-weight: 600; } .t-y { color: #fbbf24; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 64px; }
+  @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .stat b { display: block; font-size: 30px; letter-spacing: -0.03em; line-height: 1.1; }
+  .stat span { display: block; color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+  /* Cards */
+  .grid { display: grid; gap: 20px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 900px) { .g3, .g2 { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+  .card p { color: var(--muted); margin: 10px 0 0; }
+  .card .ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); margin-bottom: 16px; }
+  .card .ic.blue { background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); }
+  .card .ic.amber { background: var(--amber-bg); color: var(--amber); }
+  .card .num { font: 600 13px var(--mono); color: var(--faint); }
+
+  /* Diagram */
+  .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; overflow-x: auto; }
+  .diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+  .d-box { fill: var(--bg-soft); stroke: var(--border-strong); stroke-width: 1.5; }
+  .d-core { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.5; }
+  .d-store { fill: color-mix(in srgb, var(--blue) 10%, var(--surface)); stroke: var(--blue); stroke-width: 1.5; }
+  .d-next { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .d-t { fill: var(--text); font: 600 15px var(--sans); }
+  .d-s { fill: var(--muted); font: 13px var(--sans); }
+  .d-m { fill: var(--muted); font: 12.5px var(--mono); }
+  .d-l { fill: var(--faint); font: 600 11.5px var(--mono); letter-spacing: .06em; }
+  .d-a { stroke: var(--faint); stroke-width: 1.6; fill: none; }
+  .d-ah { fill: var(--faint); }
+  .hint { display: none; color: var(--faint); font-size: 13px; margin: 10px 0 0; }
+  @media (max-width: 800px) { .hint { display: block; } }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 32px; }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
+  .step b { display: block; font-size: 16px; margin: 6px 0 4px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* Charts */
+  .chart { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+  .chart h3 { margin-bottom: 4px; }
+  .chart .sub { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+  .bars { display: grid; gap: 14px; margin: 0; }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; font-size: 14px; }
+  .row dt { color: var(--muted); grid-column: 1; grid-row: 1; }
+  .row dd { margin: 0; display: contents; }
+  .row .val { grid-column: 2; grid-row: 1; }
+  .track { grid-column: 1 / -1; grid-row: 2; height: 12px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .fill { display: block; height: 100%; width: var(--v); min-width: 4px; border-radius: 999px; background: var(--bar-npm); }
+  .fill.pnpm { background: var(--bar-pnpm); }
+  .fill.usdk { background: var(--bar-usdk); }
+  .val { font: 600 13.5px var(--mono); text-align: right; white-space: nowrap; }
+  .row.us dt, .row.us .val { color: var(--text); font-weight: 700; }
+  .note { margin-top: 28px; display: grid; grid-template-columns: auto 1fr; gap: 14px; padding: 18px 20px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--border)); background: var(--amber-bg); }
+  .note .icon { color: var(--amber); margin-top: 2px; }
+  .note p { margin: 0; color: var(--text); }
+  .checks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; padding: 0; list-style: none; }
+  .checks li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 14px; color: var(--muted); }
+  .checks .icon { width: 16px; height: 16px; color: var(--accent); stroke-width: 2.4; }
+  .method { color: var(--faint); font-size: 14px; margin-top: 20px; max-width: 90ch; }
+
+  /* Research */
+  .finding { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .finding + .finding { margin-top: 14px; }
+  .finding > div { padding: 20px 24px; }
+  .finding > div + div { border-left: 1px solid var(--border); background: color-mix(in srgb, var(--accent-bg) 45%, var(--surface)); }
+  .finding small { display: block; font: 600 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+  .finding > div + div small { color: var(--accent); }
+  .finding p { margin: 0; }
+  @media (max-width: 760px) { .finding { grid-template-columns: 1fr; } .finding > div + div { border-left: 0; border-top: 1px solid var(--border); } }
+
+  /* Agents */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+  .list { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 14px; }
+  .list li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; color: var(--muted); }
+  .list li b { color: var(--text); font-weight: 600; }
+  .list .icon { width: 20px; height: 20px; color: var(--accent); margin-top: 3px; }
+  .gate { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .gate h3 { padding: 18px 20px; border-bottom: 1px solid var(--border); font-size: 16px; }
+  .gate h3 span { color: var(--accent); font-family: var(--mono); font-size: 14px; float: right; }
+  .gate ol { list-style: none; margin: 0; padding: 8px 0; counter-reset: s; }
+  .gate li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 9px 20px; font-size: 14.5px; color: var(--muted); }
+  .gate li .icon { width: 18px; height: 18px; color: var(--accent); stroke-width: 2.4; margin-top: 2px; }
+  .gate li b { color: var(--text); font-weight: 600; }
+
+  /* Roadmap */
+  .road { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .road li { display: grid; grid-template-columns: 76px 1fr auto; gap: 20px; align-items: center; padding: 18px 22px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .road .ph { font: 600 13px var(--mono); color: var(--faint); }
+  .road b { display: block; font-size: 16px; }
+  .road span.g { color: var(--muted); font-size: 14.5px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .chip.done { background: var(--accent-bg); color: var(--accent); }
+  .chip.now { background: var(--amber-bg); color: var(--amber); }
+  .chip.next { background: var(--bg-soft); color: var(--faint); border: 1px solid var(--border); }
+  @media (max-width: 640px) { .road li { grid-template-columns: 1fr; gap: 8px; } }
+
+  /* FAQ */
+  .faq { display: grid; gap: 12px; max-width: 860px; }
+  .faq details { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .faq summary { cursor: pointer; list-style: none; padding: 18px 52px 18px 22px; font-weight: 600; position: relative; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: ""; position: absolute; right: 22px; top: 50%; width: 9px; height: 9px; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: translateY(-70%) rotate(45deg); transition: transform .2s; }
+  .faq details[open] summary::after { transform: translateY(-30%) rotate(225deg); }
+  .faq details > div { padding: 0 22px 20px; color: var(--muted); }
+  .faq details > div p { margin: 0 0 10px; }
+
+  /* Support */
+  .support { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: start; }
+  @media (max-width: 900px) { .support { grid-template-columns: 1fr; } }
+  .fund { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; }
+  .fund li { display: grid; grid-template-columns: 42px 1fr; gap: 14px; align-items: start; }
+  .fund .ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); }
+  .fund b { display: block; }
+  .fund span { color: var(--muted); font-size: 15px; }
+  .sponsor { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); padding: 28px; box-shadow: var(--shadow); }
+  .sponsor h3 { font-size: 22px; }
+  .sponsor p { color: var(--muted); }
+  .soon { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 10px; border: 1px dashed var(--border-strong); color: var(--muted); font-size: 15px; margin: 18px 0; }
+  .soon .icon { color: var(--accent); }
+  .help { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .help li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; color: var(--muted); font-size: 15px; }
+  .help .icon { width: 18px; height: 18px; color: var(--accent); stroke-width: 2.2; margin-top: 3px; }
+
+  footer { padding: 40px 0 56px; color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: center; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-disk" viewBox="0 0 24 24"><path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-badge" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M19.44 7.85c-.48.48-1.27.5-1.77.04a1.2 1.2 0 0 1-.35-1.03c.1-.67-.02-1.37-.5-1.85l-1.6-1.6a1.2 1.2 0 0 0-1.7 0L12 5.03c-.5.5-.5 1.28.02 1.76.5.46.52 1.25.04 1.73-.48.48-1.27.5-1.77.04a1.2 1.2 0 0 1-.35-1.03c.1-.67-.02-1.37-.5-1.85L8.2 4.44"/><path d="M4.4 8.2 2.6 10a1.2 1.2 0 0 0 0 1.7L12.3 21.4a1.2 1.2 0 0 0 1.7 0l1.8-1.8c.48-.48.6-1.18.5-1.85a1.2 1.2 0 0 1 .35-1.03c.5-.46 1.29-.44 1.77.04.48.48.46 1.27-.04 1.73"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Universal SDK home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M10 9v8a6 6 0 0 0 12 0V9" stroke="#04130a" stroke-width="3.2" fill="none" stroke-linecap="round"/></svg>
+      <span>Universal SDK</span>
+    </a>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#results">Results</a></li>
+        <li><a href="#research">Research</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="#agents">AI agents</a></li>
+        <li><a href="#roadmap">Roadmap</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#support">Support</a></li>
+      </ul>
+    </nav>
+    <button class="theme" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon moon" aria-hidden="true"><use href="#i-moon"/></svg>
+      <svg class="icon sun" aria-hidden="true"><use href="#i-sun"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <span class="badge"><span class="dot" aria-hidden="true"></span>Open source &middot; early release 0.2.0 &middot; macOS</span>
+          <h1>Every package stored once. <em>Linked into every project.</em></h1>
+          <p class="lead">Universal SDK (<code>usdk</code>) keeps one content-addressed package store per machine for JavaScript and Python. Projects get
+            copy-on-write clones instead of copies, every install is checked for malware and known vulnerabilities before
+            anything downloads, and AI agents can add, upgrade and roll back dependencies safely.</p>
+          <div class="ctas">
+            <a class="btn btn-primary" href="https://github.com/Harakumo/universal-sdk">Get it on GitHub</a>
+            <a class="btn btn-ghost" href="#results">See the measurements</a>
+          </div>
+          <div class="get">
+            <code tabindex="0" aria-label="Install command">curl -fsSL https://raw.githubusercontent.com/Harakumo/universal-sdk/main/install.sh | sh</code>
+            <p>For Macs with Apple silicon. It checks the download's SHA-256 and asks for no password.
+              <a href="https://github.com/Harakumo/universal-sdk/blob/main/install.sh">Read the script first</a>.</p>
+          </div>
+        </div>
+        <div class="term" role="img" aria-label="Terminal: usdk install sets up a Next.js and FastAPI repository from one lock file after an OSV check, with everything already in the store">
+          <div class="term-bar"><i></i><i></i><i></i><span>next.js + fastapi repo, warm store</span></div>
+<pre><span class="t-p">$</span> <span class="t-c">usdk install</span>
+<span class="t-m">usdk 0.2.0 | store: ~/.usdk/store/v1 | from usdk.lock</span>
+  <span class="t-b">audit</span>   450 package versions checked (osv.dev):
+          <span class="t-g">no known vulnerabilities or malware</span>
+  <span class="t-b">js</span>      361 packages (356 already in the store),
+          21548 files  <span class="t-m">[2.18s]</span>
+          link method: Clone
+  <span class="t-b">python</span>  23 wheels for Python 3.13 (23 already in
+          the store), 1965 files  <span class="t-m">[0.64s]</span></pre>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>&minus;46%</b><span>disk vs npm on four JavaScript apps, matching pnpm</span></div>
+        <div class="stat"><b>+8 MB</b><span>for a second copy of a Next.js app (npm: +504 MB)</span></div>
+        <div class="stat"><b>0.0 MB</b><span>of PyTorch duplicated in a second environment</span></div>
+        <div class="stat"><b>1 lock</b><span>for JavaScript and Python, one install command</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="problem" class="alt">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">The problem</p>
+        <h2>Every project carries its own copy of the world.</h2>
+        <p class="intro">Each JavaScript project has its own <code>node_modules</code>, each Python project its own <code>.venv</code>,
+          and every branch or worktree copies them again. The same React, the same PyTorch, saved over and over on the same laptop.</p>
+      </div>
+      <div class="grid g3">
+        <div class="card">
+          <div class="ic"><svg class="icon" aria-hidden="true"><use href="#i-disk"/></svg></div>
+          <h3>Disks fill up</h3>
+          <p>A second checkout of a Next.js app costs another half gigabyte with npm. A second PyTorch environment costs
+            gigabytes. Students and labs on small laptops feel it first.</p>
+        </div>
+        <div class="card">
+          <div class="ic blue"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></div>
+          <h3>Installs repeat work</h3>
+          <p>Packages already on the machine are downloaded, unpacked and written again for every project, every fresh
+            clone and every CI-style reset.</p>
+        </div>
+        <div class="card">
+          <div class="ic amber"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></div>
+          <h3>Every ecosystem is different</h3>
+          <p>npm, pip and uv, Gradle, CocoaPods: different locks, different caches, different security tools. A web app with a
+            Python backend already needs two of everything.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">How it works</p>
+        <h2>Download once, store by content, clone into projects.</h2>
+        <p class="intro">usdk is built on top of the package managers you already use, not instead of them. It reads the lock
+          files your projects already have, downloads straight from the official registries, and produces a normal
+          <code>node_modules</code> and a normal <code>.venv</code>, so editors, bundlers and test runners need no changes.</p>
+      </div>
+      <div class="diagram">
+        <svg viewBox="0 0 1080 380" role="img" aria-labelledby="dg-title dg-desc">
+          <title id="dg-title">How usdk installs packages</title>
+          <desc id="dg-desc">Packages come from the npm registry and PyPI into usdk, which checks hashes, known vulnerabilities and install scripts, saves each file once in the machine's store by its SHA-256 hash, and clones whole package folders into each project's node_modules and .venv.</desc>
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="d-ah" d="M0 0 10 5 0 10z"/></marker></defs>
+          <text class="d-l" x="20" y="28">REGISTRIES</text>
+          <rect class="d-box" x="20" y="48" width="200" height="64" rx="12"/><text class="d-t" x="40" y="76">npm registry</text><text class="d-m" x="40" y="97">registry.npmjs.org</text>
+          <rect class="d-box" x="20" y="128" width="200" height="64" rx="12"/><text class="d-t" x="40" y="156">PyPI</text><text class="d-m" x="40" y="177">pypi.org</text>
+          <rect class="d-next" x="20" y="208" width="200" height="64" rx="12"/><text class="d-t" x="40" y="236">Maven, CocoaPods</text><text class="d-m" x="40" y="257">next: mobile and native</text>
+          <text class="d-l" x="300" y="28">USDK</text>
+          <rect class="d-core" x="300" y="48" width="290" height="300" rx="14"/>
+          <text class="d-t" x="324" y="82">Reads your locks + usdk.lock</text><text class="d-s" x="324" y="102">package-lock.json, requirements, uv.lock</text>
+          <text class="d-t" x="324" y="140">Checks before download</text><text class="d-s" x="324" y="160">OSV advisories, malware, hashes</text>
+          <text class="d-t" x="324" y="198">Sandboxes install scripts</text><text class="d-s" x="324" y="218">off by default; no network</text>
+          <text class="d-t" x="324" y="256">Speaks to people and agents</text><text class="d-s" x="324" y="276">CLI, --json, MCP server, npm/pip shims</text>
+          <text class="d-m" x="324" y="322">one binary, written in Rust</text>
+          <text class="d-l" x="660" y="28">ONE STORE PER MACHINE</text>
+          <rect class="d-store" x="660" y="118" width="190" height="150" rx="14"/>
+          <text class="d-t" x="682" y="152">~/.usdk/store</text><text class="d-s" x="682" y="178">every file saved once,</text><text class="d-s" x="682" y="198">named by its SHA-256</text><text class="d-s" x="682" y="226">packages laid out once,</text><text class="d-s" x="682" y="246">ready to clone</text>
+          <text class="d-l" x="910" y="28">PROJECTS</text>
+          <rect class="d-box" x="910" y="48" width="150" height="76" rx="12"/><text class="d-t" x="928" y="78">web app</text><text class="d-m" x="928" y="100">node_modules</text>
+          <rect class="d-box" x="910" y="152" width="150" height="76" rx="12"/><text class="d-t" x="928" y="182">API</text><text class="d-m" x="928" y="204">.venv</text>
+          <rect class="d-box" x="910" y="256" width="150" height="76" rx="12"/><text class="d-t" x="928" y="286">2nd checkout</text><text class="d-m" x="928" y="308">+8 MB, not +504</text>
+          <path class="d-a" d="M220 80 C 260 80, 260 150, 298 150" marker-end="url(#ah)"/>
+          <path class="d-a" d="M220 160 L 298 175" marker-end="url(#ah)"/>
+          <path class="d-a" d="M590 194 L 656 194" marker-end="url(#ah)"/>
+          <text class="d-l" x="596" y="184">ONCE</text>
+          <path class="d-a" d="M850 170 C 880 170, 880 86, 906 86" marker-end="url(#ah)"/>
+          <path class="d-a" d="M850 192 L 906 190" marker-end="url(#ah)"/>
+          <path class="d-a" d="M850 214 C 880 214, 880 294, 906 294" marker-end="url(#ah)"/>
+          <text class="d-l" x="858" y="250">CLONE</text>
+        </svg>
+      </div>
+      <p class="hint">Scroll the diagram sideways to see all of it.</p>
+      <div class="steps">
+        <div class="step"><span class="num">01</span><b>Read the lock you already have</b><p>npm's lock file, pinned requirements, <code>uv.lock</code>, or one <code>usdk.lock</code> for both. Same versions in, same versions out.</p></div>
+        <div class="step"><span class="num">02</span><b>Check before downloading</b><p>Every locked version is looked up in OSV; every download is verified against its locked hash.</p></div>
+        <div class="step"><span class="num">03</span><b>Store each file once</b><p>Files are saved under their SHA-256, so identical bytes are kept once across packages, versions and projects.</p></div>
+        <div class="step"><span class="num">04</span><b>Clone into projects</b><p>A whole package folder is cloned in one system call. On APFS the clones share disk blocks until something changes.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results" class="alt">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Measured, not estimated</p>
+        <h2>Real disk, real installs, real apps.</h2>
+        <p class="intro">Each setup installs the same projects on its own fresh APFS volume, and we read the volume's used space,
+          because <code>du</code> and Finder count every clone as a full copy. Three rounds; every app has to build, serve and pass its tests.</p>
+      </div>
+      <div class="grid g3">
+        <div class="chart">
+          <h3>Four JavaScript apps</h3>
+          <p class="sub">Next.js 16, Expo SDK 58, Vite + React, and a second copy of the Next.js app. Real disk, including caches.</p>
+          <dl class="bars">
+            <div class="row"><dt>npm</dt><dd><span class="track"><span class="fill" style="--v:100%"></span></span><span class="val">1.64 GB</span></dd></div>
+            <div class="row"><dt>pnpm</dt><dd><span class="track"><span class="fill pnpm" style="--v:53.2%"></span></span><span class="val">872 MB</span></dd></div>
+            <div class="row us"><dt>usdk</dt><dd><span class="track"><span class="fill usdk" style="--v:53.8%"></span></span><span class="val">882 MB</span></dd></div>
+          </dl>
+        </div>
+        <div class="chart">
+          <h3>Cost of a second checkout</h3>
+          <p class="sub">What another copy of the Next.js app adds, like a second branch or worktree.</p>
+          <dl class="bars">
+            <div class="row"><dt>npm</dt><dd><span class="track"><span class="fill" style="--v:100%"></span></span><span class="val">+504 MB</span></dd></div>
+            <div class="row"><dt>pnpm</dt><dd><span class="track"><span class="fill pnpm" style="--v:2.6%"></span></span><span class="val">+13 MB</span></dd></div>
+            <div class="row us"><dt>usdk</dt><dd><span class="track"><span class="fill usdk" style="--v:1.6%"></span></span><span class="val">+8 MB</span></dd></div>
+          </dl>
+        </div>
+        <div class="chart">
+          <h3>Five real-world projects</h3>
+          <p class="sub">JavaScript and Python together, from the first benchmark of the prototype.</p>
+          <dl class="bars">
+            <div class="row"><dt>npm + pip</dt><dd><span class="track"><span class="fill" style="--v:100%"></span></span><span class="val">6.30 GB</span></dd></div>
+            <div class="row"><dt>pnpm + uv</dt><dd><span class="track"><span class="fill pnpm" style="--v:65.7%"></span></span><span class="val">4.14 GB</span></dd></div>
+            <div class="row us"><dt>usdk</dt><dd><span class="track"><span class="fill usdk" style="--v:62.4%"></span></span><span class="val">3.93 GB</span></dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:20px">
+        <div class="card">
+          <div class="ic"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></div>
+          <h3>Two PyTorch projects, one PyTorch</h3>
+          <p>A FastAPI + PyTorch app installs in 15.3 s; a second copy installs in 0.4 s and shares all 12,836 PyTorch files
+            with the first: 0.0 MB of its own.</p>
+        </div>
+        <div class="card">
+          <div class="ic blue"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg></div>
+          <h3>One lock for a mixed repository</h3>
+          <p>A Next.js site with a FastAPI backend: one <code>usdk.lock</code> pins 432 JavaScript entries and 23 Python packages,
+            and one <code>usdk install</code> sets up both, in 10 s cold and under 3 s warm.</p>
+        </div>
+      </div>
+      <ul class="checks" aria-label="Checks that pass on store-linked installs">
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Next.js production build and dev server</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Expo / Metro iOS bundle</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Vite build and unit tests</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>pytest and API servers</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Hot reload unchanged (~20 ms)</li>
+      </ul>
+      <div class="note" role="note">
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+        <p><b>Where we are behind: cold installs.</b> On an empty machine usdk installs the Next.js app in 14.6 s; npm takes 4.9 s.
+          Disk use already matches the best tools, and making first installs fast is the current performance work.</p>
+      </div>
+      <p class="method">Apple M3 Max, macOS 26.5. node 22.17, npm 11.17, pnpm 9.8, uv 0.11.8, Python 3.13. Each setup gets a fresh sparse
+        APFS disk image with every tool's cache pointed at it; numbers are the volume's used space after each install.</p>
+    </div>
+  </section>
+
+  <section id="research">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Research</p>
+        <h2>What the measurements taught us, and what we changed.</h2>
+        <p class="intro">Before writing the real tool, we built a prototype and benchmarked it against npm, pip, pnpm and uv on test
+          apps and on five real projects. Each finding below changed the design.</p>
+      </div>
+      <div class="finding"><div><small>Finding</small><p>On five real projects, one store for both ecosystems used 38% less disk than npm + pip, and every project still ran identically.</p></div><div><small>So we</small><p>Built it for real, in Rust, as a single binary, and made "same versions in, same versions out" a hard rule.</p></div></div>
+      <div class="finding"><div><small>Finding</small><p><code>du</code>, Finder and even some system calls report clones as full copies; one early reading even came out negative.</p></div><div><small>So we</small><p>Measure every result as the used space of a fresh volume, and publish the method with the numbers.</p></div></div>
+      <div class="finding"><div><small>Finding</small><p>Linking files one by one spends most of an install in system calls: a Next.js app has over 21,000 files.</p></div><div><small>So we</small><p>Lay each package out once in the store and clone the whole folder into projects in a single call.</p></div></div>
+      <div class="finding"><div><small>Finding</small><p>Tools such as Metro (React Native) and some bundlers expect a real <code>node_modules</code> folder.</p></div><div><small>So we</small><p>Keep npm's normal layout and a standard venv, so nothing in the toolchain has to change.</p></div></div>
+      <div class="finding"><div><small>Finding</small><p>Only 35% of the npm packages in a typical Next.js app carry signed provenance; 61% of its Python packages carry attestations.</p></div><div><small>So we</small><p>Report provenance and check each statement against the locked file, rather than block packages that have none yet.</p></div></div>
+      <div class="finding"><div><small>Finding</small><p>Machine-wide build caches hold few duplicate bytes (3% of Gradle's cache, 11% of Xcode's build data); per-project folders hold far more: a third of one app's CocoaPods folder.</p></div><div><small>So we</small><p>Point mobile support first at per-project folders such as CocoaPods' Pods and Android build output.</p></div></div>
+    </div>
+  </section>
+
+  <section id="security" class="alt">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Security built in</p>
+        <h2>Checked before a single file is downloaded.</h2>
+        <p class="intro">Most supply-chain attacks arrive through install scripts and freshly published packages. usdk checks first,
+          runs nothing by default, and tells you exactly why it stopped.</p>
+      </div>
+      <div class="split">
+        <div class="grid" style="gap:16px">
+          <div class="card">
+            <div class="ic"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></div>
+            <h3>Vulnerabilities and malware</h3>
+            <p>Every locked version is looked up in OSV, the open advisory database. Malware is always blocked; critical advisories stop
+              the install by default, with the fixed version named. You choose the level, and record advisories you have reviewed.</p>
+          </div>
+          <div class="card">
+            <div class="ic blue"><svg class="icon" aria-hidden="true"><use href="#i-wifi-off"/></svg></div>
+            <h3>Install scripts off, sandboxed when allowed</h3>
+            <p>Packages run install scripts only if you allow them by name, and then inside a macOS sandbox with no network and no
+              writes outside their own folder and the system's temporary folders.</p>
+          </div>
+          <div class="card">
+            <div class="ic amber"><svg class="icon" aria-hidden="true"><use href="#i-badge"/></svg></div>
+            <h3>Provenance and look-alike names</h3>
+            <p><code>usdk audit</code> reports which packages were published with signed provenance and checks each statement against the
+              exact locked tarball. New names one keystroke away from a popular package, or published in the last 30 days, get a warning.</p>
+          </div>
+        </div>
+        <div class="term" role="img" aria-label="Terminal: usdk stops an install because minimist 1.2.5 and PyYAML 5.3 have critical advisories, and names the fixed versions">
+          <div class="term-bar"><i></i><i></i><i></i><span>a project with old pins</span></div>
+<pre><span class="t-p">$</span> <span class="t-c">usdk install</span>
+  <span class="t-b">audit</span>   3 package versions checked (osv.dev):
+          8 advisories, 3 blocking
+  <span class="t-r">BLOCKED</span> Critical minimist@1.2.5 GHSA-xvch-5gv4-984h
+          Prototype Pollution in minimist
+          <span class="t-g">(fixed in 1.2.6)</span>
+  <span class="t-r">BLOCKED</span> Critical pyyaml@5.3 GHSA-6757-jp84-gxfx
+          Improper Input Validation in PyYAML
+          <span class="t-g">(fixed in 5.3.1)</span>
+  <span class="t-r">BLOCKED</span> Critical pyyaml@5.3 GHSA-8q59-q68h-6hv4
+          <span class="t-g">(fixed in 5.4)</span>
+  <span class="t-y">warning</span> High lodash@4.17.15 GHSA-35jh-r3h4-6jhm
+          Command Injection in lodash <span class="t-g">(fixed in 4.17.21)</span>
+          <span class="t-m">... 4 more warnings</span>
+
+<span class="t-m">usdk: install stopped before downloading anything.</span>
+<span class="t-m">exit 1</span></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="agents">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <p class="eyebrow">Built for AI agents</p>
+          <h2>Dependency changes an agent can make safely.</h2>
+          <p class="intro">Coding agents add and upgrade packages constantly. usdk gives them structured answers and an undo button.</p>
+          <ul class="list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-bot"/></svg><span><b>MCP server.</b> <code>usdk mcp</code> exposes install, add, remove, upgrade, audit, why and lock to any agent that speaks the Model Context Protocol.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg><span><b>Upgrades that roll themselves back.</b> <code>usdk upgrade lodash --test "npm test"</code> restores manifests, locks and installed files if the tests fail or the new version is blocked.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span><b>"Why is this here?"</b> <code>usdk why</code> shows the shortest dependency chain and everything that requires a package.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span><b>JSON everywhere.</b> Every command takes <code>--json</code>, errors included, and an agent can't smuggle flags such as <code>--allow-vulnerable</code> in as package names.</span></li>
+          </ul>
+        </div>
+        <div class="gate">
+          <h3>Agent test, no human steps <span>8/8 in 8 s</span></h3>
+          <ol>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Connects over MCP and lists usdk's tools</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Installs a React + FastAPI project</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Adds <b>lodash 4.17.20</b> and receives its 4 advisories</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Asks why lodash is in the project</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Upgrades to <b>4.17.21</b>; tests pass, change kept</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Upgrades to <b>4.18.1</b>; tests fail, <b>rolled back</b> automatically</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Changes <b>numpy</b>; tests fail, Python environment rolled back</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Tries to pass a flag as a package name; refused</span></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="focus" class="alt">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Focus areas</p>
+        <h2>Where we're putting the work.</h2>
+      </div>
+      <div class="grid g3">
+        <div class="card"><div class="ic"><svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg></div><h3>Everyday laptops</h3><p>Disk and time for people who can't buy a bigger drive: students, labs, and anyone juggling many projects and branches.</p></div>
+        <div class="card"><div class="ic blue"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></div><h3>Web and AI stacks</h3><p>JavaScript and Python first, including the heavy part: PyTorch and platform-specific wheels shared across projects.</p></div>
+        <div class="card"><div class="ic amber"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Safe by default</h3><p>Advisory and malware checks before download, sandboxed scripts, provenance, and nothing half-changed after a failure.</p></div>
+        <div class="card"><div class="ic"><svg class="icon" aria-hidden="true"><use href="#i-bot"/></svg></div><h3>Agent-native workflows</h3><p>Tools agents can call, answers they can parse, and upgrades they can undo without a human in the loop.</p></div>
+        <div class="card"><div class="ic blue"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></div><h3>Mobile and native next</h3><p>CocoaPods, Gradle and SwiftPM from the same store, so a React Native app builds for iOS and Android without the copies.</p></div>
+        <div class="card"><div class="ic amber"><svg class="icon" aria-hidden="true"><use href="#i-puzzle"/></svg></div><h3>Invisible adoption</h3><p>Your lock files, normal folders, and drop-in <code>npm install</code> and <code>pip install</code> shims: nobody has to change habits.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">Roadmap</p>
+        <h2>Each phase ends with a test it has to pass.</h2>
+        <p class="intro">A phase is done when its gate passes on real projects, not when the code is written.</p>
+      </div>
+      <ol class="road">
+        <li><span class="ph">Phase 0</span><div><b>Prove the problem</b><span class="g">Prototype and benchmarks on five real projects</span></div><span class="chip done">Gate passed</span></li>
+        <li><span class="ph">Phase 1</span><div><b>Rust core for JavaScript</b><span class="g">Next.js, Vite and Expo apps run unchanged; disk beats npm</span></div><span class="chip done">Gate passed</span></li>
+        <li><span class="ph">Phase 2</span><div><b>Python and AI</b><span class="g">A FastAPI + PyTorch app runs; two projects share one PyTorch</span></div><span class="chip done">Gate passed</span></li>
+        <li><span class="ph">Phase 3</span><div><b>One lock, drop-in commands</b><span class="g">A mixed Next.js + Python repository installs with one command from one lock</span></div><span class="chip done">Gate passed</span></li>
+        <li><span class="ph">Phase 4</span><div><b>Security built in</b><span class="g">Known-bad package versions are blocked before download</span></div><span class="chip done">Gate passed</span></li>
+        <li><span class="ph">Phase 5</span><div><b>Built for AI agents</b><span class="g">An agent adds, upgrades and rolls back a dependency with no human steps</span></div><span class="chip done">Gate passed</span></li>
+        <li><span class="ph">Phase 6</span><div><b>Mobile and native</b><span class="g">A React Native app builds for iOS and Android from the store</span></div><span class="chip now">In progress</span></li>
+        <li><span class="ph">0.2.0</span><div><b>First public release</b><span class="g">Source, a binary for Apple-silicon Macs and an install script</span></div><span class="chip done">Released</span></li>
+        <li><span class="ph">Next</span><div><b>Every machine</b><span class="g">Intel Macs, Linux and Windows, passing the same tests</span></div><span class="chip next">Planned</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="faq" class="alt">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow">FAQ</p>
+        <h2>Questions developers ask first.</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Why not just use pnpm and uv?</summary><div><p>They're excellent, and usdk borrows their best ideas: pnpm's content-addressed store and uv's linked environments.
+          The difference is one store and one lock across JavaScript and Python, security checks before anything downloads,
+          upgrades that roll themselves back, tools for AI agents, and mobile and native projects next.</p><p>On disk, usdk already matches pnpm + uv in our benchmark; on cold install speed it doesn't yet.</p></div></details>
+        <details><summary>Does it change how <code>node_modules</code> or <code>.venv</code> look?</summary><div><p>No. You get npm's normal layout and a standard Python virtual environment, so Next.js, Vite, Metro, pytest and your editor work
+          unchanged. The only difference is that the files are clones that share disk space with the store.</p></div></details>
+        <details><summary>What happens if I delete the store?</summary><div><p>Your projects keep working. Clones are independent files that happen to share disk blocks; deleting the store only means
+          the next install downloads again.</p></div></details>
+        <details><summary>Will it install different versions than my lock file?</summary><div><p>Never. usdk installs exactly what <code>package-lock.json</code>, your pinned requirements, <code>uv.lock</code> or
+          <code>usdk.lock</code> say, and checks every download against its locked hash. Version resolution stays with npm and uv.</p></div></details>
+        <details><summary>Which platforms does it support?</summary><div><p>macOS first, where APFS clones make sharing free. Linux is next (hard links and reflinks), then Windows.</p></div></details>
+        <details><summary>Can I use it today?</summary><div><p>Yes, on Macs with Apple silicon. It's an early release, so read the
+          <a href="https://github.com/Harakumo/universal-sdk#known-limits">known limits</a> first. Intel Macs can build it from source, untested.</p></div></details>
+        <details><summary>What license does it use?</summary><div><p>The core is open source, dual-licensed under MIT OR Apache-2.0, like Rust and uv.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="support">
+    <div class="wrap">
+      <div class="support">
+        <div>
+          <p class="eyebrow">Support the project</p>
+          <h2>Help keep disks free and installs safe.</h2>
+          <p class="intro">usdk is independent, open-source work. Sponsorship pays for the parts that need machines and time:</p>
+          <ul class="fund">
+            <li><span class="ic"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg></span><div><b>Linux support and test machines</b><span>CI for macOS and Linux, so every release is checked on both.</span></div></li>
+            <li><span class="ic"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><div><b>Nightly compatibility runs</b><span>The most-used npm and PyPI packages installed and tested every night, native builds included.</span></div></li>
+            <li><span class="ic"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><div><b>The security pipeline</b><span>Daily advisory checks for installed projects and full provenance signature verification.</span></div></li>
+            <li><span class="ic"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span><div><b>Mobile and native adapters</b><span>CocoaPods, Gradle and SwiftPM support, then React Native end to end.</span></div></li>
+          </ul>
+        </div>
+        <div class="sponsor">
+          <h3>Become a sponsor</h3>
+          <p>Individuals and companies who rely on JavaScript and Python every day can help fund the work above.</p>
+          <div class="soon"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg>Sponsorship isn't open yet. It will be announced here.</div>
+          <p style="margin-bottom:0"><b style="color:var(--text)">Other ways to help</b></p>
+          <ul class="help">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Try it on your projects and <a href="https://github.com/Harakumo/universal-sdk/issues">tell us what breaks</a>.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Share which tools still expect copied folders.</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Write an adapter for the package manager you know best.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><b style="color:var(--text)">Universal SDK</b> &middot; command: <code>usdk</code> &middot; open source under MIT OR Apache-2.0 &middot; version 0.2.0 &middot; <a href="https://github.com/Harakumo/universal-sdk">GitHub</a></span>
+    <span>Numbers on this page come from our own benchmarks on an Apple M3 Max, November 2026.</span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var button = document.querySelector(".theme");
+    function current() {
+      var t = root.getAttribute("data-theme");
+      if (t) return t;
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    button.addEventListener("click", function () {
+      var next = current() === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("usdk-theme", next); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>

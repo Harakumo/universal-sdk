@@ -1,0 +1,210 @@
+{
+  "date": "2026-11-28 17:40",
+  "rounds": 1,
+  "environment": {
+    "macOS": "26.5.1",
+    "cpu": "Apple M3 Max",
+    "node": "v22.17.0",
+    "npm": "11.17.0",
+    "pnpm": "9.8.0",
+    "uv": "uv 0.11.8 (Homebrew 2026-04-27 aarch64-apple-darwin)",
+    "python": "Python 3.13.12",
+    "pip": "26.0",
+    "usdk": "0.1.0",
+    "usdk-rs": "usdk 0.2.0"
+  },
+  "preparation": {
+    "next-app": [],
+    "expo-app": [],
+    "project-a": [],
+    "next-app-copy": [],
+    "ai-app": [],
+    "ai-app-copy": []
+  },
+  "setups": [
+    {
+      "setup": "usdk-rs",
+      "projects": [
+        {
+          "project": "next-app",
+          "seconds": {
+            "js": 18.0
+          },
+          "error": null,
+          "disk_added": 507805696,
+          "du": {
+            "node_modules": 486035456,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 10.36
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 3.69
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 18.0
+            }
+          ]
+        },
+        {
+          "project": "expo-app",
+          "seconds": {
+            "js": 31.19
+          },
+          "error": null,
+          "disk_added": 332800000,
+          "du": {
+            "node_modules": 331005952,
+            ".venv": 0
+          },
+          "checks": {
+            "Expo iOS bundle (Metro)": {
+              "ok": true,
+              "seconds": 2.94
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 31.19
+            }
+          ]
+        },
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.84,
+            "python": 2.62
+          },
+          "error": null,
+          "disk_added": 80633856,
+          "du": {
+            "node_modules": 43933696,
+            ".venv": 43286528
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.29
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.1
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.36
+            },
+            "Python tests": {
+              "ok": true,
+              "seconds": 1.8
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 0.89
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.84,
+              "python": 2.62
+            }
+          ]
+        },
+        {
+          "project": "next-app-copy",
+          "seconds": {
+            "js": 3.78
+          },
+          "error": null,
+          "disk_added": 8368128,
+          "du": {
+            "node_modules": 486035456,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 9.31
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 3.65
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 3.78
+            }
+          ]
+        },
+        {
+          "project": "ai-app",
+          "seconds": {
+            "python": 20.81
+          },
+          "error": null,
+          "disk_added": 666005504,
+          "du": {
+            "node_modules": 0,
+            ".venv": 688074752
+          },
+          "checks": {
+            "Python tests": {
+              "ok": true,
+              "seconds": 9.13
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.45
+            }
+          },
+          "seconds_each_round": [
+            {
+              "python": 20.81
+            }
+          ]
+        },
+        {
+          "project": "ai-app-copy",
+          "seconds": {
+            "python": 1.2
+          },
+          "error": null,
+          "disk_added": 6889472,
+          "du": {
+            "node_modules": 0,
+            ".venv": 688074752
+          },
+          "checks": {
+            "Python tests": {
+              "ok": true,
+              "seconds": 8.97
+            },
+            "API server": {
+              "ok": true,
+              "seconds": 1.39
+            }
+          },
+          "seconds_each_round": [
+            {
+              "python": 1.2
+            }
+          ]
+        }
+      ],
+      "disk_total": 1602502656,
+      "du_total": 5787156480,
+      "caches_du": {
+        "usdk-store": 3010379776
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 1
+    }
+  ]
+}

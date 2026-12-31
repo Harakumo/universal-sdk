@@ -1,0 +1,2 @@
+# Phase 4 gate fixture: PyYAML 5.3 has two critical advisories (arbitrary code execution).
+pyyaml==5.3

@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+dist/
+.usdk/
+__pycache__/
+.pytest_cache/
+bench/.work/
+.DS_Store
+.wrangler/
+/target/
+/target-dev/
+
+# Phase 6 gate: second copy of expo-app, used only to measure disk
+test-projects/expo-app-copy/

@@ -1,0 +1,25 @@
+[package]
+name = "usdk"
+version = "0.2.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Universal SDK: one content-addressed package store per machine, linked into projects instead of copied"
+repository = "https://github.com/Harakumo/universal-sdk"
+readme = "../../README.md"
+keywords = ["package-manager", "npm", "pypi", "store", "mcp"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+clap = { version = "4", features = ["derive", "env"] }
+flate2 = "1"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+tar = "0.4"
+ureq = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+toml = "0.8"

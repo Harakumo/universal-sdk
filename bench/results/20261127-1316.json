@@ -1,0 +1,599 @@
+{
+  "date": "2026-11-27 13:16",
+  "rounds": 3,
+  "environment": {
+    "macOS": "26.5.1",
+    "cpu": "Apple M3 Max",
+    "node": "v22.17.0",
+    "npm": "11.17.0",
+    "pnpm": "9.8.0",
+    "uv": "uv 0.11.8 (Homebrew 2026-04-27 aarch64-apple-darwin)",
+    "python": "Python 3.13.12",
+    "pip": "26.0",
+    "usdk": "0.1.0"
+  },
+  "preparation": {
+    "next-app": [],
+    "expo-app": [],
+    "project-a": [],
+    "next-app-copy": []
+  },
+  "setups": [
+    {
+      "setup": "npm-pip",
+      "projects": [
+        {
+          "project": "next-app",
+          "seconds": {
+            "js": 4.87
+          },
+          "error": null,
+          "disk_added": 614436864,
+          "du": {
+            "node_modules": 487309312,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 9.72
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 4.27
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 4.87
+            },
+            {
+              "js": 5.69
+            },
+            {
+              "js": 4.73
+            }
+          ]
+        },
+        {
+          "project": "expo-app",
+          "seconds": {
+            "js": 6.4
+          },
+          "error": null,
+          "disk_added": 469553152,
+          "du": {
+            "node_modules": 333578240,
+            ".venv": 0
+          },
+          "checks": {
+            "Expo iOS bundle (Metro)": {
+              "ok": true,
+              "seconds": 2.67
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 6.4
+            },
+            {
+              "js": 6.24
+            },
+            {
+              "js": 7.28
+            }
+          ]
+        },
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.77
+          },
+          "error": null,
+          "disk_added": 51425280,
+          "du": {
+            "node_modules": 40931328,
+            ".venv": 0
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.29
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.31
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.34
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 2.24
+            },
+            {
+              "js": 0.77
+            },
+            {
+              "js": 0.76
+            }
+          ]
+        },
+        {
+          "project": "next-app-copy",
+          "seconds": {
+            "js": 6.92
+          },
+          "error": null,
+          "disk_added": 503590912,
+          "du": {
+            "node_modules": 492470272,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 9.53
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 3.83
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 6.92
+            },
+            {
+              "js": 6.7
+            },
+            {
+              "js": 7.28
+            }
+          ]
+        }
+      ],
+      "disk_total": 1639006208,
+      "du_total": 1602543616,
+      "caches_du": {
+        "npm": 245592064
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 3
+    },
+    {
+      "setup": "pnpm-uv",
+      "projects": [
+        {
+          "project": "next-app",
+          "seconds": {
+            "js": 15.87
+          },
+          "error": null,
+          "disk_added": 496099328,
+          "du": {
+            "node_modules": 475926528,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 15.76
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 9.31
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 15.87
+            },
+            {
+              "js": 19.62
+            },
+            {
+              "js": 15.15
+            }
+          ]
+        },
+        {
+          "project": "expo-app",
+          "seconds": {
+            "js": 25.01
+          },
+          "error": null,
+          "disk_added": 331673600,
+          "du": {
+            "node_modules": 327708672,
+            ".venv": 0
+          },
+          "checks": {
+            "Expo iOS bundle (Metro)": {
+              "ok": true,
+              "seconds": 4.89
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 26.58
+            },
+            {
+              "js": 25.01
+            },
+            {
+              "js": 24.98
+            }
+          ]
+        },
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.88
+          },
+          "error": null,
+          "disk_added": 30801920,
+          "du": {
+            "node_modules": 40767488,
+            ".venv": 0
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.24
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.1
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.38
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.88
+            },
+            {
+              "js": 0.88
+            },
+            {
+              "js": 0.93
+            }
+          ]
+        },
+        {
+          "project": "next-app-copy",
+          "seconds": {
+            "js": 6.66
+          },
+          "error": null,
+          "disk_added": 12976128,
+          "du": {
+            "node_modules": 475926528,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 13.51
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 9.2
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 6.66
+            },
+            {
+              "js": 5.49
+            },
+            {
+              "js": 7.37
+            }
+          ]
+        }
+      ],
+      "disk_total": 871550976,
+      "du_total": 2133905408,
+      "caches_du": {
+        "pnpm-store": 801857536
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 3
+    },
+    {
+      "setup": "usdk",
+      "projects": [
+        {
+          "project": "next-app",
+          "seconds": {
+            "js": 11.55
+          },
+          "error": null,
+          "disk_added": 499552256,
+          "du": {
+            "node_modules": 486035456,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 9.09
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 3.53
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 11.19
+            },
+            {
+              "js": 11.55
+            },
+            {
+              "js": 15.69
+            }
+          ]
+        },
+        {
+          "project": "expo-app",
+          "seconds": {
+            "js": 16.27
+          },
+          "error": null,
+          "disk_added": 326017024,
+          "du": {
+            "node_modules": 331005952,
+            ".venv": 0
+          },
+          "checks": {
+            "Expo iOS bundle (Metro)": {
+              "ok": true,
+              "seconds": 2.8
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 16.17
+            },
+            {
+              "js": 16.27
+            },
+            {
+              "js": 18.0
+            }
+          ]
+        },
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.62
+          },
+          "error": null,
+          "disk_added": 33808384,
+          "du": {
+            "node_modules": 43933696,
+            ".venv": 0
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.23
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.03
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.36
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.67
+            },
+            {
+              "js": 0.61
+            },
+            {
+              "js": 0.62
+            }
+          ]
+        },
+        {
+          "project": "next-app-copy",
+          "seconds": {
+            "js": 4.46
+          },
+          "error": null,
+          "disk_added": 11550720,
+          "du": {
+            "node_modules": 486035456,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 9.1
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 3.79
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 4.46
+            },
+            {
+              "js": 4.29
+            },
+            {
+              "js": 4.72
+            }
+          ]
+        }
+      ],
+      "disk_total": 870928384,
+      "du_total": 2167160832,
+      "caches_du": {
+        "usdk-store": 811868160
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 3
+    },
+    {
+      "setup": "usdk-rs",
+      "projects": [
+        {
+          "project": "next-app",
+          "seconds": {
+            "js": 14.58
+          },
+          "error": null,
+          "disk_added": 507621376,
+          "du": {
+            "node_modules": 486035456,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 10.96
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 3.52
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 17.21
+            },
+            {
+              "js": 14.04
+            },
+            {
+              "js": 14.58
+            }
+          ]
+        },
+        {
+          "project": "expo-app",
+          "seconds": {
+            "js": 21.83
+          },
+          "error": null,
+          "disk_added": 332460032,
+          "du": {
+            "node_modules": 331005952,
+            ".venv": 0
+          },
+          "checks": {
+            "Expo iOS bundle (Metro)": {
+              "ok": true,
+              "seconds": 2.67
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 30.72
+            },
+            {
+              "js": 21.83
+            },
+            {
+              "js": 21.35
+            }
+          ]
+        },
+        {
+          "project": "project-a",
+          "seconds": {
+            "js": 0.56
+          },
+          "error": null,
+          "disk_added": 33947648,
+          "du": {
+            "node_modules": 43933696,
+            ".venv": 0
+          },
+          "checks": {
+            "JS unit tests": {
+              "ok": true,
+              "seconds": 0.24
+            },
+            "JS production build": {
+              "ok": true,
+              "seconds": 1.04
+            },
+            "Vite dev server": {
+              "ok": true,
+              "seconds": 0.37
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 0.56
+            },
+            {
+              "js": 0.66
+            },
+            {
+              "js": 0.56
+            }
+          ]
+        },
+        {
+          "project": "next-app-copy",
+          "seconds": {
+            "js": 3.64
+          },
+          "error": null,
+          "disk_added": 8355840,
+          "du": {
+            "node_modules": 486035456,
+            ".venv": 0
+          },
+          "checks": {
+            "Next.js production build": {
+              "ok": true,
+              "seconds": 9.46
+            },
+            "Next.js dev server": {
+              "ok": true,
+              "seconds": 4.14
+            }
+          },
+          "seconds_each_round": [
+            {
+              "js": 3.64
+            },
+            {
+              "js": 3.3
+            },
+            {
+              "js": 4.44
+            }
+          ]
+        }
+      ],
+      "disk_total": 882384896,
+      "du_total": 2990624768,
+      "caches_du": {
+        "usdk-store": 1637109760
+      },
+      "measured_with": "fresh APFS volume",
+      "rounds": 3
+    }
+  ]
+}

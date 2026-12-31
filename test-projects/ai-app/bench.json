@@ -1,0 +1,8 @@
+{
+  "checks": [
+    {"name": "Python tests", "needs": "python", "run": [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "api"]},
+    {"name": "API server", "needs": "python",
+     "serve": [".venv/bin/uvicorn", "api.app:app", "--host", "127.0.0.1", "--port", "{port}"],
+     "get": [["/health", "\"ok\""], ["/predict", "\"output\""]]}
+  ]
+}
