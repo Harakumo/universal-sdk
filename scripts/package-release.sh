@@ -28,7 +28,9 @@ trap 'rm -rf "$stage"' EXIT
 
 cp target/release/usdk README.md LICENSE-MIT LICENSE-APACHE "$stage/"
 mkdir -p dist
-COPYFILE_DISABLE=1 tar -czf "dist/$asset" -C "$stage" usdk README.md LICENSE-MIT LICENSE-APACHE
+# Owner 0 and no names, or tar stores the account name of whoever packs the release.
+COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --numeric-owner -czf "dist/$asset" -C "$stage" \
+    usdk README.md LICENSE-MIT LICENSE-APACHE
 (cd dist && shasum -a 256 "$asset" >"$asset.sha256")
 
 ls -l "dist/$asset"
