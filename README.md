@@ -5,6 +5,8 @@ is saved once, by the hash of its contents, and cloned into your projects instea
 file (`usdk.lock`) covers both ecosystems, every install is checked for known vulnerabilities and
 malware before anything downloads, and AI agents can drive it over MCP.
 
+[Product page](https://harakumo.github.io/universal-sdk/) · [The same page as a Claude artifact](https://claude.ai/artifact/WaFQVUPqUzeea1jsjrL3ru)
+
 usdk builds on the existing tools instead of replacing them. Dependencies stay in `package.json` and
 `pyproject.toml`, packages come straight from the npm registry and PyPI, and `node_modules` and
 `.venv` keep their usual layout, so bundlers, editors and test runners work unchanged.
